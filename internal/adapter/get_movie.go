@@ -8,8 +8,14 @@ import (
 	"strings"
 
 	"github.com/arinamklvch/go-courses/internal/domain"
-	"github.com/arinamklvch/go-courses/internal/dto"
 )
+
+type movieResponse struct {
+	ID       int    `json:"id"`
+	Title    string `json:"title"`
+	Year     int    `json:"year"`
+	Director string `json:"director"`
+}
 
 func (c *MovieClient) GetMovie(ctx context.Context, filmID int) (domain.Movie, error) {
 	url := fmt.Sprintf("%s/%d/info.0.json", strings.TrimRight(c.movieBaseURL, "/"), filmID)
@@ -34,7 +40,7 @@ func (c *MovieClient) GetMovie(ctx context.Context, filmID int) (domain.Movie, e
 		return domain.Movie{}, fmt.Errorf("movie %d: upstream returned HTTP %d", filmID, response.StatusCode)
 	}
 
-	var movie dto.Movie
+	var movie movieResponse
 	if err := json.NewDecoder(response.Body).Decode(&movie); err != nil {
 		return domain.Movie{}, fmt.Errorf("movie %d: decode JSON response: %w", filmID, err)
 	}

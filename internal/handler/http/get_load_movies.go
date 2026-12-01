@@ -12,15 +12,15 @@ import (
 )
 
 // @Summary Load a range of movies
-// @Description Loads the inclusive range [from, to]. Each result contains the requested ID and either a movie or an error. Partial failures are included in the 200 response; 502 means no movies were loaded. Results may arrive in any order.
+// @Description Reads movies from PostgreSQL in the inclusive ID range [from, to]. Each requested ID has a result containing either a stored movie or a movie-not-found error. Results are ordered by ID. Returns 200 if at least one movie is found, or 502 if none are found. The external movie service is used only during startup synchronization.
 // @Tags movies
 // @Produce json,plain
 // @Param from query int true "First movie ID (inclusive)" minimum(1)
 // @Param to query int true "Last movie ID (inclusive); must be greater than or equal to from" minimum(1)
-// @Success 200 {array} dto.MovieResponse "At least one movie loaded; individual errors may also be present"
+// @Success 200 {array} dto.MovieResponse "At least one movie found; missing IDs have individual errors"
 // @Failure 400 {string} string "Missing or invalid parameters, or from is greater than to; plain-text error"
-// @Failure 500 {string} string "Unexpected use case error; plain-text error"
-// @Failure 502 {array} dto.MovieResponse "No movies loaded; the array contains an error for each requested ID"
+// @Failure 500 {string} string "Failed to read movies from the database; plain-text error"
+// @Failure 502 {array} dto.MovieResponse "No movies found; the array contains an error for each requested ID"
 // @Router /load-movies [get]
 func (h *Handler) GetMoviesRange(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

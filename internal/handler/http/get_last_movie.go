@@ -11,13 +11,13 @@ import (
 )
 
 // @Summary Get the last available movie
-// @Description Finds the highest available movie ID by expanding the search bounds and using binary search. Assumes available movie IDs are consecutive starting at 1.
+// @Description Returns the movie with the highest ID stored in PostgreSQL. The external movie service is used only during startup synchronization.
 // @Tags movies
 // @Produce json,plain
-// @Success 200 {object} dto.Movie "The last available movie"
+// @Success 200 {object} dto.Movie "The stored movie with the highest ID"
 // @Failure 404 {string} string "No movies found; plain-text error"
-// @Failure 500 {string} string "Failed to create a request to the movie service; plain-text error"
-// @Failure 502 {string} string "Failed to search for or download the movie; plain-text error"
+// @Failure 500 {string} string "Internal server error; plain-text error"
+// @Failure 502 {string} string "Failed to read the last movie from the database; plain-text error"
 // @Router /last-movie [get]
 func (h *Handler) GetLastMovie(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

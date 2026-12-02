@@ -3,7 +3,7 @@ package http
 import (
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -27,36 +27,39 @@ func (h *Handler) GetMoviesRange(w http.ResponseWriter, r *http.Request) {
 
 	from, err := strconv.Atoi(r.URL.Query().Get("from"))
 	if err != nil {
+		slog.Warn("invalid HTTP range parameter", "path", r.URL.Path, "parameter", "from")
 		http.Error(w, "query parameter 'from' must be a positive integer", http.StatusBadRequest)
 		return
 	}
 
 	to, err := strconv.Atoi(r.URL.Query().Get("to"))
 	if err != nil {
+		slog.Warn("invalid HTTP range parameter", "path", r.URL.Path, "parameter", "to")
 		http.Error(w, "query parameter 'to' must be an integer", http.StatusBadRequest)
 		return
 	}
 
 	loadMoviesRangeResult, successCount, err := h.movieUseCase.GetMoviesRange(ctx, from, to)
+	if ctx.Err() != nil {
+		slog.Debug("HTTP request ended", "path", r.URL.Path, "from", from, "to", to, "error", ctx.Err())
+		return
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, domain.ErrIncorrectID):
+			slog.Warn("invalid HTTP movie range", "from", from, "to", to, "error", err)
 			http.Error(w, "query parameter 'from' must be a positive integer", http.StatusBadRequest)
 		case errors.Is(err, domain.ErrInvalidRange):
+			slog.Warn("invalid HTTP movie range", "from", from, "to", to, "error", err)
 			http.Error(w, "query parameter 'from' must be less than or equal to 'to'", http.StatusBadRequest)
 		default:
-			log.Printf("GET /load-movies: %v", err)
+			slog.Error("get movies range failed", "path", r.URL.Path, "from", from, "to", to, "error", err)
 			http.Error(w, "failed to load movies", http.StatusInternalServerError)
 		}
 		return
 	}
 
-	if ctx.Err() != nil {
-		log.Printf("GET /load-movies (from=%d, to=%d): request ended: %v", from, to, ctx.Err())
-		return
-	} else {
-		log.Printf("GET /load-movies (from=%d, to=%d): loaded %d of %d movies", from, to, successCount, to-from+1)
-	}
+	slog.Debug("HTTP movie range read", "from", from, "to", to, "found", successCount, "requested", to-from+1)
 
 	loadMoviesRangeResponse := make([]dto.MovieResponse, 0, len(loadMoviesRangeResult))
 	for _, movieResult := range loadMoviesRangeResult {
@@ -87,6 +90,6 @@ func (h *Handler) GetMoviesRange(w http.ResponseWriter, r *http.Request) {
 
 	err = json.NewEncoder(w).Encode(loadMoviesRangeResponse)
 	if err != nil {
-		log.Printf("GET /load-movies (from=%d, to=%d): write JSON response: %v", from, to, err)
+		slog.Error("write HTTP JSON response failed", "path", r.URL.Path, "from", from, "to", to, "error", err)
 	}
 }

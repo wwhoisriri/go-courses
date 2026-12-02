@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"log/slog"
 	"os"
 
 	_ "github.com/arinamklvch/go-courses/docs"
@@ -11,9 +11,10 @@ import (
 // @version 1.0
 // @description HTTP API for reading movies from PostgreSQL. At startup, migrations are applied and missing movies are synchronized from the external movie service before the API starts accepting requests.
 func main() {
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
 	err := run()
 	if err != nil {
-		log.Printf("server stopped with error: %v", err)
+		slog.Error("server stopped with error", "error", err)
 		os.Exit(1)
 	}
 }

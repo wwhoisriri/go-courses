@@ -3,7 +3,7 @@ package http
 import (
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/arinamklvch/go-courses/internal/domain"
@@ -24,15 +24,16 @@ func (h *Handler) GetLastMovie(w http.ResponseWriter, r *http.Request) {
 
 	lastMovieResult, err := h.movieUseCase.GetLastMovie(ctx)
 	if ctx.Err() != nil {
-		log.Printf("GET /last-movie: request ended: %v", ctx.Err())
+		slog.Debug("HTTP request ended", "path", r.URL.Path, "error", ctx.Err())
 		return
 	}
 	if err != nil {
-		log.Printf("GET /last-movie: %v", err)
 		if errors.Is(err, domain.ErrMovieNotFound) {
+			slog.Debug("no movies found", "path", r.URL.Path)
 			http.Error(w, "no movies found", http.StatusNotFound)
 			return
 		}
+		slog.Error("get last movie failed", "path", r.URL.Path, "error", err)
 		status := http.StatusBadGateway
 		if errors.Is(err, domain.ErrCreateMovieRequest) {
 			status = http.StatusInternalServerError
@@ -52,6 +53,6 @@ func (h *Handler) GetLastMovie(w http.ResponseWriter, r *http.Request) {
 
 	err = json.NewEncoder(w).Encode(lastMovieResponse)
 	if err != nil {
-		log.Printf("GET /last-movie: write JSON response: %v", err)
+		slog.Error("write HTTP JSON response failed", "path", r.URL.Path, "error", err)
 	}
 }

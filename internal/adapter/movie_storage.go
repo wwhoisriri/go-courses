@@ -3,7 +3,7 @@ package adapter
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 
 	"github.com/arinamklvch/go-courses/internal/db"
 	"github.com/arinamklvch/go-courses/internal/domain"
@@ -29,7 +29,7 @@ func (m *MovieStorage) InsertMovie(ctx context.Context, movie domain.Movie) erro
 		Director: movie.Director,
 	})
 	if err != nil {
-		log.Printf("insert movie into database (id=%d): %v", movie.ID, err)
+		slog.Debug("insert movie into database failed", "movie_id", movie.ID, "error", err)
 		return err
 	}
 
@@ -42,7 +42,7 @@ func (m *MovieStorage) GetLastMovie(ctx context.Context) (domain.Movie, error) {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Movie{}, domain.ErrMovieNotFound
 		}
-		log.Printf("get last movie from database: %v", err)
+		slog.Debug("get last movie from database failed", "error", err)
 		return domain.Movie{}, err
 	}
 
@@ -60,7 +60,7 @@ func (m *MovieStorage) GetMoviesRange(ctx context.Context, from int, to int) ([]
 		To:   int64(to),
 	})
 	if err != nil {
-		log.Printf("get movies range from database (from=%d, to=%d): %v", from, to, err)
+		slog.Debug("get movies range from database failed", "from", from, "to", to, "error", err)
 		return nil, err
 	}
 
@@ -80,7 +80,7 @@ func (m *MovieStorage) GetMoviesRange(ctx context.Context, from int, to int) ([]
 func (m *MovieStorage) GetSavedMoviesIDs(ctx context.Context) ([]int, error) {
 	ids, err := m.queries.GetSavedMoviesIDs(ctx)
 	if err != nil {
-		log.Printf("get saved movie IDs from database: %v", err)
+		slog.Debug("get saved movie IDs from database failed", "error", err)
 		return nil, err
 	}
 

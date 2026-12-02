@@ -5,11 +5,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -36,13 +37,21 @@ const (
 
 func run() error {
 	// load .env and configuration
-	if err := godotenv.Load(); err != nil {
-		log.Printf("could not load .env; continuing with existing environment: %v", err)
-	}
+	envErr := godotenv.Load()
 
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		return fmt.Errorf("load configuration: %w", err)
+	}
+	logLevel, err := parseLogLevel(cfg.LogLevel)
+	if err != nil {
+		return err
+	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
+		Level: logLevel,
+	})))
+	if envErr != nil {
+		slog.Warn("could not load .env; using existing environment", "error", envErr)
 	}
 
 	// create PostgreSQL connection pool
@@ -108,7 +117,7 @@ func run() error {
 
 	// start HTTP server in a separate goroutine
 	go func() {
-		log.Printf("HTTP server starting on %s", srv.Addr)
+		slog.Info("HTTP server starting", "addr", srv.Addr)
 		err := srv.ListenAndServe()
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serverErrChan <- fmt.Errorf("serve HTTP on %s: %w", srv.Addr, err)
@@ -117,7 +126,7 @@ func run() error {
 
 	// start gRPC server in a separate goroutine
 	go func() {
-		log.Printf("gRPC server starting on %s", grpcListener.Addr())
+		slog.Info("gRPC server starting", "addr", grpcListener.Addr().String())
 		err := grpcServer.Serve(grpcListener)
 		if err != nil && !errors.Is(err, grpc.ErrServerStopped) {
 			serverErrChan <- fmt.Errorf("serve gRPC on %s: %w", grpcListener.Addr(), err)
@@ -135,19 +144,34 @@ func run() error {
 		return err
 
 	case sig := <-signalChan:
-		log.Printf("received signal %s; stopping HTTP and gRPC servers", sig)
+		slog.Info("shutdown signal received; stopping HTTP and gRPC servers", "signal", sig.String())
 		grpcServer.Stop()
-		log.Printf("gRPC server stopped")
+		slog.Info("gRPC server stopped")
 		shtdwnCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer shutdownCancel()
 
 		if err := srv.Shutdown(shtdwnCtx); err != nil {
 			return fmt.Errorf("shut down HTTP server: %w", err)
 		}
-		log.Printf("HTTP server stopped")
+		slog.Info("HTTP server stopped")
 	}
 
 	return nil
+}
+
+func parseLogLevel(value string) (slog.Level, error) {
+	var logLevel slog.Level
+
+	if value == "" {
+		return slog.LevelInfo, nil
+	}
+
+	err := logLevel.UnmarshalText([]byte(strings.ToUpper(value)))
+	if err != nil {
+		return slog.LevelInfo, fmt.Errorf("invalid logger_level %q: %w", value, err)
+	}
+
+	return logLevel, nil
 }
 
 func initPostgreSQL(databaseURL string, databaseTimeout time.Duration) (*pgxpool.Pool, error) {

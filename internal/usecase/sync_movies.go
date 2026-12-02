@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -16,7 +16,7 @@ const workersCnt = 10
 func (m *MovieService) SyncMovies(ctx context.Context) error {
 	syncErrors := []error{}
 	startedAt := time.Now()
-	log.Printf("movie sync started: checking external service and saved movie IDs")
+	slog.Info("movie sync started: checking external service and saved movie IDs")
 
 	lastRemoteMovieID, err := FindLastRemoteMovieID(ctx, m.MovieProvider)
 	if err != nil {
@@ -39,7 +39,7 @@ func (m *MovieService) SyncMovies(ctx context.Context) error {
 			missingCount--
 		}
 	}
-	log.Printf("movie sync: last remote ID=%d, missing=%d", lastRemoteMovieID, missingCount)
+	slog.Info("movie sync planned", "last_remote_id", lastRemoteMovieID, "missing", missingCount)
 
 	jobs := make(chan int, workersCnt)
 	moviesRequestsResponses := make(chan domain.MovieResult, workersCnt)
@@ -88,18 +88,18 @@ func (m *MovieService) SyncMovies(ctx context.Context) error {
 			}
 		}
 		if processedCount%5000 == 0 {
-			log.Printf("movie sync progress: processed=%d/%d, saved=%d, failed=%d, elapsed=%s", processedCount, missingCount, savedCount, processedCount-savedCount, time.Since(startedAt).Round(time.Second))
+			slog.Info("movie sync progress", "processed", processedCount, "total", missingCount, "saved", savedCount, "failed", processedCount-savedCount, "elapsed", time.Since(startedAt).Round(time.Second))
 		}
 	}
 
 	if ctx.Err() != nil {
 		syncErrors = append(syncErrors, fmt.Errorf("sync movies interrupted: %w", ctx.Err()))
 	}
-	status := "completed"
 	if len(syncErrors) > 0 {
-		status = "failed"
+		slog.Warn("movie sync failed", "processed", processedCount, "total", missingCount, "saved", savedCount, "failed", processedCount-savedCount, "elapsed", time.Since(startedAt).Round(time.Second))
+	} else {
+		slog.Info("movie sync completed", "processed", processedCount, "total", missingCount, "saved", savedCount, "failed", processedCount-savedCount, "elapsed", time.Since(startedAt).Round(time.Second))
 	}
-	log.Printf("movie sync %s: processed=%d/%d, saved=%d, failed=%d, elapsed=%s", status, processedCount, missingCount, savedCount, processedCount-savedCount, time.Since(startedAt).Round(time.Second))
 	return errors.Join(syncErrors...)
 }
 

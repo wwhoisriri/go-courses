@@ -9,9 +9,15 @@ type Config struct {
 	MovieBaseURL string
 	HTTPAddr     string
 	DatabaseURL  string
+	LogLevel     string
 }
 
 func LoadConfig() (Config, error) {
+	logLevel := os.Getenv("LOG_LEVEL")
+	if logLevel == "" {
+		logLevel = "INFO"
+	}
+
 	movieBaseURL := os.Getenv("MOVIE_BASE_URL")
 	if movieBaseURL == "" {
 		movieBaseURL = "https://homeworksite.site"
@@ -31,5 +37,6 @@ func LoadConfig() (Config, error) {
 		MovieBaseURL: movieBaseURL,
 		HTTPAddr:     httpAddr,
 		DatabaseURL:  databaseURL,
+		LogLevel:     logLevel,
 	}, nil
 }

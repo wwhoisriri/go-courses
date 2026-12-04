@@ -19,7 +19,7 @@ grade: ## Run course acceptance tests for the homework specified by TASK
 		mkdir -p "$$(dirname "$(COURSE_DIR)")" && \
 		git clone --depth 1 --branch main https://github.com/vacmannnn/go-courses.git "$(COURSE_DIR)"; \
 	fi
-	GOCACHE=$(GOCACHE) python3 "$(COURSE_DIR)/autotests/scripts/ci.py" --repo "$(CURDIR)" --task "$(TASK)"
+	GOFLAGS="$(GOFLAGS) -buildvcs=false" GOCACHE=$(GOCACHE) python3 "$(COURSE_DIR)/autotests/scripts/ci.py" --repo "$(CURDIR)" --task "$(TASK)"
 
 vet: ## Run go vet
 	GOCACHE=$(GOCACHE) go vet ./...

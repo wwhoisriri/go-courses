@@ -5,11 +5,11 @@ import (
 )
 
 type Handler struct {
-	movieUseCase usecase.MovieUseCase
+	moviesUseCase usecase.MoviesUseCase
 }
 
-func New(movieUseCase usecase.MovieUseCase) *Handler {
+func NewHandler(movieUseCase usecase.MoviesUseCase) *Handler {
 	return &Handler{
-		movieUseCase: movieUseCase,
+		moviesUseCase: movieUseCase,
 	}
 }

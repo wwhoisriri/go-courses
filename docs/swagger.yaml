@@ -25,21 +25,22 @@ definitions:
     type: object
 info:
   contact: {}
-  description: HTTP API for loading movie ranges and finding the last available movie.
+  description: HTTP API for reading movies from PostgreSQL. At startup, migrations
+    are applied and missing movies are synchronized from the external movie service
+    before the API starts accepting requests.
   title: Movies Downloader API
   version: "1.0"
 paths:
   /last-movie:
     get:
-      description: Finds the highest available movie ID by expanding the search bounds
-        and using binary search. Assumes available movie IDs are consecutive starting
-        at 1.
+      description: Returns the movie with the highest ID stored in PostgreSQL. The
+        external movie service is used only during startup synchronization.
       produces:
       - application/json
       - text/plain
       responses:
         "200":
-          description: The last available movie
+          description: The stored movie with the highest ID
           schema:
             $ref: '#/definitions/dto.Movie'
         "404":
@@ -47,12 +48,12 @@ paths:
           schema:
             type: string
         "500":
-          description: Failed to create a request to the movie service; plain-text
-            error
+          description: Internal server error; plain-text error
           schema:
             type: string
         "502":
-          description: Failed to search for or download the movie; plain-text error
+          description: Failed to read the last movie from the database; plain-text
+            error
           schema:
             type: string
       summary: Get the last available movie
@@ -60,10 +61,11 @@ paths:
       - movies
   /load-movies:
     get:
-      description: Loads the inclusive range [from, to]. Each result contains the
-        requested ID and either a movie or an error. Partial failures are included
-        in the 200 response; 502 means no movies were loaded. Results may arrive in
-        any order.
+      description: Reads movies from PostgreSQL in the inclusive ID range [from, to].
+        Each requested ID has a result containing either a stored movie or a movie-not-found
+        error. Results are ordered by ID. Returns 200 if at least one movie is found,
+        or 502 if none are found. The external movie service is used only during startup
+        synchronization.
       parameters:
       - description: First movie ID (inclusive)
         in: query
@@ -82,7 +84,7 @@ paths:
       - text/plain
       responses:
         "200":
-          description: At least one movie loaded; individual errors may also be present
+          description: At least one movie found; missing IDs have individual errors
           schema:
             items:
               $ref: '#/definitions/dto.MovieResponse'
@@ -93,11 +95,11 @@ paths:
           schema:
             type: string
         "500":
-          description: Unexpected use case error; plain-text error
+          description: Failed to read movies from the database; plain-text error
           schema:
             type: string
         "502":
-          description: No movies loaded; the array contains an error for each requested
+          description: No movies found; the array contains an error for each requested
             ID
           schema:
             items:

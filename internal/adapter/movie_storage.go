@@ -91,3 +91,45 @@ func (m *MovieStorage) GetSavedMoviesIDs(ctx context.Context) ([]int, error) {
 
 	return intIDs, nil
 }
+
+func (m *MovieStorage) GetMoviesForIndex(ctx context.Context) ([]domain.MovieIndexEntry, error) {
+	dbMovies, err := m.queries.GetMoviesForIndex(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	movies := make([]domain.MovieIndexEntry, 0, len(dbMovies))
+	for _, dbMovie := range dbMovies {
+		movies = append(movies, domain.MovieIndexEntry{
+			ID:       int(dbMovie.ID),
+			Title:    dbMovie.Title,
+			Director: dbMovie.Director,
+		})
+	}
+
+	return movies, nil
+}
+
+func (m *MovieStorage) GetMoviesByIDs(ctx context.Context, ids []int) ([]domain.Movie, error) {
+	dbIDs := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		dbIDs = append(dbIDs, int64(id))
+	}
+
+	dbMovies, err := m.queries.GetMoviesByIDs(ctx, dbIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	movies := make([]domain.Movie, 0, len(dbMovies))
+	for _, dbMovie := range dbMovies {
+		movies = append(movies, domain.Movie{
+			ID:       int(dbMovie.ID),
+			Title:    dbMovie.Title,
+			Year:     int(dbMovie.Year),
+			Director: dbMovie.Director,
+		})
+	}
+
+	return movies, nil
+}

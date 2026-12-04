@@ -24,15 +24,19 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/joho/godotenv"
 	"github.com/pressly/goose/v3"
+	"github.com/redis/go-redis/v9"
 
 	"google.golang.org/grpc"
 )
 
 const (
-	databaseTimeout  = 5 * time.Second
-	syncTimeout      = 10 * time.Minute
-	shutdownTimeout  = 5 * time.Second
-	migrationTimeout = 30 * time.Second
+	migrationTimeout  = 30 * time.Second
+	syncTimeout       = 10 * time.Minute
+	databaseTimeout   = 5 * time.Second
+	redisTimeout      = 5 * time.Second
+	shutdownTimeout   = 5 * time.Second
+	indexTimeout      = 1 * time.Minute
+	cacheClearTimeout = 5 * time.Second
 )
 
 func run() error {
@@ -75,13 +79,24 @@ func run() error {
 		return fmt.Errorf("run database migrations: %w", err)
 	}
 
+	// create Redis client
+	rdb, err := initRedis(cfg.RedisAddr, redisTimeout)
+	if err != nil {
+		return fmt.Errorf("init Redis: %w", err)
+	}
+	defer func() {
+		_ = rdb.Close()
+	}()
+
 	// initialize movie service dependencies and HTTP server
 	httpClient := &http.Client{
 		Timeout: 5 * time.Second,
 	}
 	movieClient := adapter.NewMovieClient(httpClient, cfg.MovieBaseURL)
 	movieStorage := adapter.NewMovieStorage(pool)
-	movieService := usecase.NewMovieService(movieClient, movieStorage)
+	movieIndex := adapter.NewMovieIndex(rdb)
+	searchCache := adapter.NewSearchCache(rdb)
+	movieService := usecase.NewMovieService(movieClient, movieStorage, movieIndex, searchCache)
 	handler := httphandler.NewHandler(movieService)
 	srv := &http.Server{
 		Addr:    cfg.HTTPAddr,
@@ -98,6 +113,23 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("sync missing movies from the external service: %w", err)
 	}
+
+	// build inverted index for searching movies
+	indexCtx, indexCancel := context.WithTimeout(context.Background(), indexTimeout)
+	defer indexCancel()
+	err = movieService.BuildIndexFromStorage(indexCtx)
+	if err != nil {
+		return fmt.Errorf("build movie index: %w", err)
+	}
+
+	// clear cache
+	cacheClearCtx, cacheClearCancel := context.WithTimeout(context.Background(), cacheClearTimeout)
+	defer cacheClearCancel()
+	err = searchCache.Clear(cacheClearCtx)
+	if err != nil {
+		return fmt.Errorf("clear search cache: %w", err)
+	}
+	slog.Info("search cache cleared")
 
 	// create TCP listener for gRPC
 	grpcListener, err := net.Listen("tcp", ":50051")
@@ -168,7 +200,7 @@ func parseLogLevel(value string) (slog.Level, error) {
 
 	err := logLevel.UnmarshalText([]byte(strings.ToUpper(value)))
 	if err != nil {
-		return slog.LevelInfo, fmt.Errorf("invalid logger_level %q: %w", value, err)
+		return slog.LevelInfo, fmt.Errorf("invalid LOG_LEVEL %q: %w", value, err)
 	}
 
 	return logLevel, nil
@@ -199,4 +231,22 @@ func runMigrations(ctx context.Context, migrationDB *sql.DB) error {
 
 	return goose.UpContext(ctx, migrationDB, "migrations")
 
+}
+
+func initRedis(redisAddr string, redisPingTimeout time.Duration) (*redis.Client, error) {
+	redisCtx, cancel := context.WithTimeout(context.Background(), redisPingTimeout)
+	defer cancel()
+
+	rdb := redis.NewClient(&redis.Options{
+		Addr:     redisAddr,
+		Password: "",
+	})
+
+	err := rdb.Ping(redisCtx).Err()
+	if err != nil {
+		_ = rdb.Close()
+		return nil, err
+	}
+
+	return rdb, nil
 }

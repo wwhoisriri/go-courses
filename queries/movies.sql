@@ -17,3 +17,12 @@ WHERE id = (SELECT MAX(id) FROM movies);
 -- name: GetSavedMoviesIDs :many
 SELECT id
 FROM movies;
+
+-- name: GetMoviesForIndex :many
+SELECT id, title, director
+FROM movies;
+
+-- name: GetMoviesByIDs :many
+SELECT *
+FROM movies
+WHERE id = ANY(sqlc.arg(ids)::bigint[]);

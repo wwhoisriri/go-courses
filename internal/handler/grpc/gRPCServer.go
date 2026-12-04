@@ -7,10 +7,10 @@ import (
 
 type GRPCServer struct {
 	pb.UnimplementedMoviesServiceServer
-	movieUseCase usecase.MovieUseCase
+	movieUseCase usecase.MoviesUseCase
 }
 
-func New(movieUseCase usecase.MovieUseCase) *GRPCServer {
+func New(movieUseCase usecase.MoviesUseCase) *GRPCServer {
 	return &GRPCServer{
 		movieUseCase: movieUseCase,
 	}

@@ -6,3 +6,9 @@ type Movie struct {
 	Year     int
 	Director string
 }
+
+type MovieIndexEntry struct {
+	ID       int
+	Title    string
+	Director string
+}

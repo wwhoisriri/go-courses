@@ -16,7 +16,7 @@ const workersCnt = 10
 func (m *MovieService) SyncMovies(ctx context.Context) error {
 	syncErrors := []error{}
 	startedAt := time.Now()
-	slog.Info("movie sync started: checking external service and saved movie IDs")
+	slog.Info("movie sync started")
 
 	lastRemoteMovieID, err := FindLastRemoteMovieID(ctx, m.MovieProvider)
 	if err != nil {

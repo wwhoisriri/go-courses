@@ -10,6 +10,7 @@ type Config struct {
 	HTTPAddr     string
 	DatabaseURL  string
 	LogLevel     string
+	RedisAddr    string
 }
 
 func LoadConfig() (Config, error) {
@@ -33,10 +34,16 @@ func LoadConfig() (Config, error) {
 		return Config{}, errors.New("DATABASE_URL не задана")
 	}
 
+	redisAddr := os.Getenv("REDIS_ADDR")
+	if redisAddr == "" {
+		return Config{}, errors.New("REDIS_ADDR не задан")
+	}
+
 	return Config{
 		MovieBaseURL: movieBaseURL,
 		HTTPAddr:     httpAddr,
 		DatabaseURL:  databaseURL,
 		LogLevel:     logLevel,
+		RedisAddr:    redisAddr,
 	}, nil
 }

@@ -39,7 +39,7 @@ func (h *Handler) GetMoviesRange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	loadMoviesRangeResult, successCount, err := h.movieUseCase.GetMoviesRange(ctx, from, to)
+	loadMoviesRangeResult, successCount, err := h.moviesUseCase.GetMoviesRange(ctx, from, to)
 	if ctx.Err() != nil {
 		slog.Debug("HTTP request ended", "path", r.URL.Path, "from", from, "to", to, "error", ctx.Err())
 		return
@@ -47,10 +47,10 @@ func (h *Handler) GetMoviesRange(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, domain.ErrIncorrectID):
-			slog.Warn("invalid HTTP movie range", "from", from, "to", to, "error", err)
+			slog.Warn("invalid HTTP movie range", "path", r.URL.Path, "from", from, "to", to, "error", err)
 			http.Error(w, "query parameter 'from' must be a positive integer", http.StatusBadRequest)
 		case errors.Is(err, domain.ErrInvalidRange):
-			slog.Warn("invalid HTTP movie range", "from", from, "to", to, "error", err)
+			slog.Warn("invalid HTTP movie range", "path", r.URL.Path, "from", from, "to", to, "error", err)
 			http.Error(w, "query parameter 'from' must be less than or equal to 'to'", http.StatusBadRequest)
 		default:
 			slog.Error("get movies range failed", "path", r.URL.Path, "from", from, "to", to, "error", err)
@@ -59,7 +59,7 @@ func (h *Handler) GetMoviesRange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	slog.Debug("HTTP movie range read", "from", from, "to", to, "found", successCount, "requested", to-from+1)
+	slog.Debug("HTTP movie range read", "path", r.URL.Path, "from", from, "to", to, "found", successCount, "requested", to-from+1)
 
 	loadMoviesRangeResponse := make([]dto.MovieResponse, 0, len(loadMoviesRangeResult))
 	for _, movieResult := range loadMoviesRangeResult {

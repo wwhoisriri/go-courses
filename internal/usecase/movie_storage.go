@@ -11,4 +11,6 @@ type MovieStorage interface {
 	GetLastMovie(ctx context.Context) (domain.Movie, error)
 	GetMoviesRange(ctx context.Context, from int, to int) ([]domain.Movie, error)
 	GetSavedMoviesIDs(ctx context.Context) ([]int, error)
+	GetMoviesForIndex(ctx context.Context) ([]domain.MovieIndexEntry, error)
+	GetMoviesByIDs(ctx context.Context, ids []int) ([]domain.Movie, error)
 }

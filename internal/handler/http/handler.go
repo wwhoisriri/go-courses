@@ -8,7 +8,7 @@ type Handler struct {
 	movieUseCase usecase.MovieUseCase
 }
 
-func New(movieUseCase usecase.MovieUseCase) *Handler {
+func NewHandler(movieUseCase usecase.MovieUseCase) *Handler {
 	return &Handler{
 		movieUseCase: movieUseCase,
 	}

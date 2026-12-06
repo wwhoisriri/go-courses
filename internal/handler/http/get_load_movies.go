@@ -3,7 +3,7 @@ package http
 import (
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -12,51 +12,54 @@ import (
 )
 
 // @Summary Load a range of movies
-// @Description Loads the inclusive range [from, to]. Each result contains the requested ID and either a movie or an error. Partial failures are included in the 200 response; 502 means no movies were loaded. Results may arrive in any order.
+// @Description Reads movies from PostgreSQL in the inclusive ID range [from, to]. Each requested ID has a result containing either a stored movie or a movie-not-found error. Results are ordered by ID. Returns 200 if at least one movie is found, or 502 if none are found. The external movie service is used only during startup synchronization.
 // @Tags movies
 // @Produce json,plain
 // @Param from query int true "First movie ID (inclusive)" minimum(1)
 // @Param to query int true "Last movie ID (inclusive); must be greater than or equal to from" minimum(1)
-// @Success 200 {array} dto.MovieResponse "At least one movie loaded; individual errors may also be present"
+// @Success 200 {array} dto.MovieResponse "At least one movie found; missing IDs have individual errors"
 // @Failure 400 {string} string "Missing or invalid parameters, or from is greater than to; plain-text error"
-// @Failure 500 {string} string "Unexpected use case error; plain-text error"
-// @Failure 502 {array} dto.MovieResponse "No movies loaded; the array contains an error for each requested ID"
+// @Failure 500 {string} string "Failed to read movies from the database; plain-text error"
+// @Failure 502 {array} dto.MovieResponse "No movies found; the array contains an error for each requested ID"
 // @Router /load-movies [get]
 func (h *Handler) GetMoviesRange(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	from, err := strconv.Atoi(r.URL.Query().Get("from"))
 	if err != nil {
+		slog.Warn("invalid HTTP range parameter", "path", r.URL.Path, "parameter", "from")
 		http.Error(w, "query parameter 'from' must be a positive integer", http.StatusBadRequest)
 		return
 	}
 
 	to, err := strconv.Atoi(r.URL.Query().Get("to"))
 	if err != nil {
+		slog.Warn("invalid HTTP range parameter", "path", r.URL.Path, "parameter", "to")
 		http.Error(w, "query parameter 'to' must be an integer", http.StatusBadRequest)
 		return
 	}
 
 	loadMoviesRangeResult, successCount, err := h.movieUseCase.GetMoviesRange(ctx, from, to)
+	if ctx.Err() != nil {
+		slog.Debug("HTTP request ended", "path", r.URL.Path, "from", from, "to", to, "error", ctx.Err())
+		return
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, domain.ErrIncorrectID):
+			slog.Warn("invalid HTTP movie range", "from", from, "to", to, "error", err)
 			http.Error(w, "query parameter 'from' must be a positive integer", http.StatusBadRequest)
 		case errors.Is(err, domain.ErrInvalidRange):
+			slog.Warn("invalid HTTP movie range", "from", from, "to", to, "error", err)
 			http.Error(w, "query parameter 'from' must be less than or equal to 'to'", http.StatusBadRequest)
 		default:
-			log.Printf("GET /load-movies: %v", err)
+			slog.Error("get movies range failed", "path", r.URL.Path, "from", from, "to", to, "error", err)
 			http.Error(w, "failed to load movies", http.StatusInternalServerError)
 		}
 		return
 	}
 
-	if ctx.Err() != nil {
-		log.Printf("GET /load-movies (from=%d, to=%d): request ended: %v", from, to, ctx.Err())
-		return
-	} else {
-		log.Printf("GET /load-movies (from=%d, to=%d): loaded %d of %d movies", from, to, successCount, to-from+1)
-	}
+	slog.Debug("HTTP movie range read", "from", from, "to", to, "found", successCount, "requested", to-from+1)
 
 	loadMoviesRangeResponse := make([]dto.MovieResponse, 0, len(loadMoviesRangeResult))
 	for _, movieResult := range loadMoviesRangeResult {
@@ -87,6 +90,6 @@ func (h *Handler) GetMoviesRange(w http.ResponseWriter, r *http.Request) {
 
 	err = json.NewEncoder(w).Encode(loadMoviesRangeResponse)
 	if err != nil {
-		log.Printf("GET /load-movies (from=%d, to=%d): write JSON response: %v", from, to, err)
+		slog.Error("write HTTP JSON response failed", "path", r.URL.Path, "from", from, "to", to, "error", err)
 	}
 }

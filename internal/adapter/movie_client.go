@@ -7,7 +7,7 @@ type MovieClient struct {
 	movieBaseURL string
 }
 
-func New(client *http.Client, movieBaseURL string) *MovieClient {
+func NewMovieClient(client *http.Client, movieBaseURL string) *MovieClient {
 	return &MovieClient{
 		client:       client,
 		movieBaseURL: movieBaseURL,

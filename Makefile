@@ -1,8 +1,10 @@
 GOCACHE ?= /tmp/go-build
 GOLANGCI_LINT ?= golangci-lint
 COURSE_DIR ?= $(HOME)/.cache/go-courses/course
+SWAG ?= go run github.com/swaggo/swag/cmd/swag@v1.8.1
 
-.PHONY: fmt fmt-check lint grade vet build run ci
+.PHONY: fmt fmt-check lint grade vet build run ci swagger
+.PHONY: databases-up databases-stop postgres-up postgres-stop redis-up redis-stop
 
 fmt: ## Format Go files
 	gofmt -w .
@@ -27,7 +29,28 @@ vet: ## Run go vet
 build: ## Build all packages
 	GOCACHE=$(GOCACHE) go build ./...
 
-run: ## Run the application
+run: databases-up ## Start PostgreSQL and Redis, then run the application
 	GOCACHE=$(GOCACHE) go run ./cmd
+
+databases-up: ## Start PostgreSQL and Redis and wait until both are healthy
+	docker compose up --wait postgres redis
+
+databases-stop: ## Stop PostgreSQL and Redis
+	docker compose stop postgres redis
+
+postgres-up: ## Start PostgreSQL and wait until it is healthy
+	docker compose up --wait postgres
+
+postgres-stop: ## Stop PostgreSQL
+	docker compose stop postgres
+
+redis-up: ## Start Redis and wait until it is healthy
+	docker compose up --wait redis
+
+redis-stop: ## Stop Redis
+	docker compose stop redis
+
+swagger: ## Regenerate Swagger documentation
+	GOCACHE=$(GOCACHE) $(SWAG) init -g main.go -d ./cmd,./internal/handler/http,./internal/dto -o docs
 
 ci: fmt-check lint vet build ## Run all CI checks locally

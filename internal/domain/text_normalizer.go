@@ -1,4 +1,4 @@
-package usecase
+package domain
 
 import (
 	"strings"
@@ -7,7 +7,7 @@ import (
 	"github.com/kljensen/snowball/english"
 )
 
-func normalizeWords(text string) []string {
+func NormalizeWords(text string) []string {
 	words := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
 	})

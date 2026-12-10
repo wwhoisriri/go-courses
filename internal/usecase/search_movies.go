@@ -18,7 +18,7 @@ func (m *MovieService) SearchMovies(ctx context.Context, query string) ([]domain
 	}
 
 	// if not found in cache -> search in index and put in cache
-	normalizedQuery := normalizeWords(query)
+	normalizedQuery := domain.NormalizeWords(query)
 	moviesIDs, err := m.MovieIndex.FindMoviesIDs(ctx, normalizedQuery)
 	if err != nil {
 		return nil, fmt.Errorf("find movie IDs in Redis index: %w", err)

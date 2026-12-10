@@ -12,3 +12,8 @@ type MovieIndexEntry struct {
 	Title    string
 	Director string
 }
+type MovieResult struct {
+	ID    int
+	Movie Movie
+	Error error
+}

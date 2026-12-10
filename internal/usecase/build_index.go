@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+
+	"github.com/arinamklvch/go-courses/internal/domain"
 )
 
 func (m *MovieService) BuildIndexFromStorage(ctx context.Context) error {
@@ -15,7 +17,7 @@ func (m *MovieService) BuildIndexFromStorage(ctx context.Context) error {
 
 	for _, movieForIndex := range moviesForIndex {
 		text := movieForIndex.Title + " " + movieForIndex.Director
-		words := normalizeWords(text)
+		words := domain.NormalizeWords(text)
 
 		err = m.MovieIndex.AddMovieToIndex(ctx, movieForIndex.ID, words)
 		if err != nil {

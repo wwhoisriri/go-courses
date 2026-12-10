@@ -22,8 +22,8 @@ import (
 	"github.com/arinamklvch/go-courses/internal/usecase"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/joho/godotenv"
 	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/lock"
 	"github.com/redis/go-redis/v9"
 
 	"google.golang.org/grpc"
@@ -40,9 +40,6 @@ const (
 )
 
 func run() error {
-	// load .env and configuration
-	envErr := godotenv.Load()
-
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		return fmt.Errorf("load configuration: %w", err)
@@ -54,9 +51,6 @@ func run() error {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
 		Level: logLevel,
 	})))
-	if envErr != nil {
-		slog.Warn("could not load .env; using existing environment", "error", envErr)
-	}
 
 	// create PostgreSQL connection pool
 	pool, err := initPostgreSQL(cfg.DatabaseURL, databaseTimeout)
@@ -224,13 +218,20 @@ func initPostgreSQL(databaseURL string, databaseTimeout time.Duration) (*pgxpool
 }
 
 func runMigrations(ctx context.Context, migrationDB *sql.DB) error {
-	err := goose.SetDialect("postgres")
+	locker, err := lock.NewPostgresSessionLocker()
 	if err != nil {
-		return err
+		return fmt.Errorf("create migration locker: %w", err)
 	}
 
-	return goose.UpContext(ctx, migrationDB, "migrations")
+	provider, err := goose.NewProvider(goose.DialectPostgres, migrationDB, os.DirFS("migrations"),
+		goose.WithSessionLocker(locker),
+	)
+	if err != nil {
+		return fmt.Errorf("create migration provider: %w", err)
+	}
 
+	_, err = provider.Up(ctx)
+	return err
 }
 
 func initRedis(redisAddr string, redisPingTimeout time.Duration) (*redis.Client, error) {

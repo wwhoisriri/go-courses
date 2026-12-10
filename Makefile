@@ -3,8 +3,8 @@ GOLANGCI_LINT ?= golangci-lint
 COURSE_DIR ?= $(HOME)/.cache/go-courses/course
 SWAG ?= go run github.com/swaggo/swag/cmd/swag@v1.8.1
 
-.PHONY: fmt fmt-check lint grade vet build run ci swagger
-.PHONY: databases-up databases-stop postgres-up postgres-stop redis-up redis-stop
+.PHONY: fmt fmt-check lint grade vet build run logs down ci swagger
+.PHONY: postgres-up postgres-stop redis-up redis-stop
 
 fmt: ## Format Go files
 	gofmt -w .
@@ -29,14 +29,14 @@ vet: ## Run go vet
 build: ## Build all packages
 	GOCACHE=$(GOCACHE) go build ./...
 
-run: databases-up ## Start PostgreSQL and Redis, then run the application
-	GOCACHE=$(GOCACHE) go run ./cmd
+run: ## Build the application image and start all Compose services in the background
+	docker compose up --build -d
 
-databases-up: ## Start PostgreSQL and Redis and wait until both are healthy
-	docker compose up --wait postgres redis
+logs: ## Follow logs from all Compose services
+	docker compose logs -f
 
-databases-stop: ## Stop PostgreSQL and Redis
-	docker compose stop postgres redis
+down: ## Stop and remove Compose containers
+	docker compose down
 
 postgres-up: ## Start PostgreSQL and wait until it is healthy
 	docker compose up --wait postgres

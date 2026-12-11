@@ -23,17 +23,17 @@ func (s *GRPCServer) LoadMovies(ctx context.Context, rangeRequest *pb.LoadMovies
 	if err != nil {
 		switch {
 		case errors.Is(err, domain.ErrIncorrectID):
-			slog.Warn("invalid gRPC movie range", "from", from, "to", to, "error", err)
+			slog.Warn("invalid gRPC movie range", "method", "LoadMovies", "from", from, "to", to, "error", err)
 			return nil, status.Error(codes.InvalidArgument, "parameter 'from' must be a positive integer")
 		case errors.Is(err, domain.ErrInvalidRange):
-			slog.Warn("invalid gRPC movie range", "from", from, "to", to, "error", err)
+			slog.Warn("invalid gRPC movie range", "method", "LoadMovies", "from", from, "to", to, "error", err)
 			return nil, status.Error(codes.InvalidArgument, "parameter 'from' must be less than or equal to 'to'")
 		default:
 			slog.Error("get movies range failed", "method", "LoadMovies", "from", from, "to", to, "error", err)
 			return nil, status.Error(codes.Internal, "failed to load movies")
 		}
 	}
-	slog.Debug("gRPC movie range read", "from", from, "to", to, "found", successCount, "requested", to-from+1)
+	slog.Debug("gRPC movie range read", "method", "LoadMovies", "from", from, "to", to, "found", successCount, "requested", to-from+1)
 
 	if successCount == 0 {
 		return nil, status.Error(codes.Unavailable, "failed to load any movies")

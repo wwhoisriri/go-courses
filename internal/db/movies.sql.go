@@ -27,6 +27,68 @@ func (q *Queries) GetLastMovie(ctx context.Context) (Movie, error) {
 	return i, err
 }
 
+const getMoviesByIDs = `-- name: GetMoviesByIDs :many
+SELECT id, title, year, director
+FROM movies
+WHERE id = ANY($1::bigint[])
+`
+
+func (q *Queries) GetMoviesByIDs(ctx context.Context, ids []int64) ([]Movie, error) {
+	rows, err := q.db.Query(ctx, getMoviesByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Movie{}
+	for rows.Next() {
+		var i Movie
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Year,
+			&i.Director,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getMoviesForIndex = `-- name: GetMoviesForIndex :many
+SELECT id, title, director
+FROM movies
+`
+
+type GetMoviesForIndexRow struct {
+	ID       int64
+	Title    string
+	Director string
+}
+
+func (q *Queries) GetMoviesForIndex(ctx context.Context) ([]GetMoviesForIndexRow, error) {
+	rows, err := q.db.Query(ctx, getMoviesForIndex)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetMoviesForIndexRow{}
+	for rows.Next() {
+		var i GetMoviesForIndexRow
+		if err := rows.Scan(&i.ID, &i.Title, &i.Director); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getMoviesRange = `-- name: GetMoviesRange :many
 SELECT id, title, year, director
 FROM movies

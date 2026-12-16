@@ -11,10 +11,15 @@ import (
 )
 
 type movieResponse struct {
-	ID       int    `json:"id"`
-	Title    string `json:"title"`
-	Year     int    `json:"year"`
-	Director string `json:"director"`
+	ID              int     `json:"id"`
+	Title           string  `json:"title"`
+	Year            int     `json:"year"`
+	Director        string  `json:"director"`
+	Genre           string  `json:"genre"`
+	DurationMinutes int     `json:"duration_minutes"`
+	WikidataID      string  `json:"wikidata_id"`
+	PosterURL       string  `json:"poster_image_url"`
+	Rating          float32 `json:"ratings"`
 }
 
 func (c *MovieClient) GetMovie(ctx context.Context, filmID int) (domain.Movie, error) {
@@ -46,9 +51,14 @@ func (c *MovieClient) GetMovie(ctx context.Context, filmID int) (domain.Movie, e
 	}
 
 	return domain.Movie{
-		ID:       movie.ID,
-		Title:    movie.Title,
-		Year:     movie.Year,
-		Director: movie.Director,
+		ID:              movie.ID,
+		Title:           movie.Title,
+		Year:            movie.Year,
+		Director:        movie.Director,
+		Genre:           movie.Genre,
+		DurationMinutes: movie.DurationMinutes,
+		WikidataID:      movie.WikidataID,
+		PosterURL:       movie.PosterURL,
+		Rating:          movie.Rating,
 	}, nil
 }

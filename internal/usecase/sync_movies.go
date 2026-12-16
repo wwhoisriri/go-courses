@@ -56,8 +56,8 @@ func (m *MovieService) SyncMovies(ctx context.Context) error {
 		defer close(jobs)
 
 		for id := 1; id <= lastRemoteMovieID; id++ {
-			_, ok := idsInDatabase[id]
-			if !ok {
+			_, alreadySaved := idsInDatabase[id]
+			if !alreadySaved {
 				select {
 				case <-ctx.Done():
 					return

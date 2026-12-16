@@ -1,9 +1,8 @@
 GOCACHE ?= /tmp/go-build
 GOLANGCI_LINT ?= golangci-lint
-COURSE_DIR ?= $(HOME)/.cache/go-courses/course
 SWAG ?= go run github.com/swaggo/swag/cmd/swag@v1.8.1
 
-.PHONY: fmt fmt-check lint grade vet build run logs down ci swagger
+.PHONY: fmt fmt-check lint vet build run logs down ci swagger
 .PHONY: postgres-up postgres-stop redis-up redis-stop
 
 fmt: ## Format Go files
@@ -14,14 +13,6 @@ fmt-check: ## Check Go formatting
 
 lint: ## Run golangci-lint
 	GOCACHE=$(GOCACHE) $(GOLANGCI_LINT) run ./...
-
-grade: ## Run course acceptance tests for the homework specified by TASK
-	@test -n "$(TASK)" || { echo "Usage: make grade TASK=<number>"; exit 1; }
-	@if [ ! -f "$(COURSE_DIR)/autotests/scripts/ci.py" ]; then \
-		mkdir -p "$$(dirname "$(COURSE_DIR)")" && \
-		git clone --depth 1 --branch main https://github.com/vacmannnn/go-courses.git "$(COURSE_DIR)"; \
-	fi
-	GOFLAGS="$(GOFLAGS) -buildvcs=false" GOCACHE=$(GOCACHE) python3 "$(COURSE_DIR)/autotests/scripts/ci.py" --repo "$(CURDIR)" --task "$(TASK)"
 
 vet: ## Run go vet
 	GOCACHE=$(GOCACHE) go vet ./...

@@ -1,10 +1,15 @@
 package domain
 
 type Movie struct {
-	ID       int
-	Title    string
-	Year     int
-	Director string
+	ID              int
+	Title           string
+	Year            int
+	Director        string
+	Genre           string
+	DurationMinutes int
+	WikidataID      string
+	PosterURL       string
+	Rating          float32
 }
 
 type MovieIndexEntry struct {

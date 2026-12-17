@@ -70,12 +70,7 @@ func (h *Handler) GetMoviesRange(w http.ResponseWriter, r *http.Request) {
 			})
 			continue
 		}
-		dtoMovie := dto.Movie{
-			ID:       movieResult.ID,
-			Title:    movieResult.Movie.Title,
-			Year:     movieResult.Movie.Year,
-			Director: movieResult.Movie.Director,
-		}
+		dtoMovie := dto.Movie(movieResult.Movie)
 		loadMoviesRangeResponse = append(loadMoviesRangeResponse, dto.MovieResponse{
 			ID:    movieResult.ID,
 			Movie: &dtoMovie,

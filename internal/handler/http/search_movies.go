@@ -12,7 +12,7 @@ import (
 func (h *Handler) SearchMovies(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	query := strings.TrimSpace(string(r.URL.Query().Get("q")))
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if query == "" {
 		slog.Warn("invalid HTTP search parameter", "path", r.URL.Path, "parameter", "q")
 		http.Error(w, "query parameter 'q' is empty", http.StatusBadRequest)

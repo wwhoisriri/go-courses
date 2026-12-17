@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Search results | Movie Catalog</title>
+    {{template "catalog_styles.html"}}
+</head>
+<body>
+    <header class="shell site-header">
+        <a class="brand" href="/">
+            <span class="film-mark" aria-hidden="true"></span>
+            Movie Catalog
+        </a>
+    </header>
+
+    <main class="shell results-page">
+        <section class="results-heading" aria-labelledby="results-title">
+            <h1 id="results-title">Search results</h1>
+            <form class="search-form" action="/results" method="get" role="search">
+                <label for="q">Movie title or director</label>
+                <div class="search-form__row">
+                    <input id="q" name="q" type="search" value="{{.Query}}" required>
+                    <button type="submit">Search</button>
+                </div>
+            </form>
+        </section>
+
+        {{if .Movies}}
+        <p class="results-count">{{len .Movies}} {{if eq (len .Movies) 1}}film{{else}}films{{end}}</p>
+        <ul class="movie-grid" role="list">
+            {{range .Movies}}
+            <li class="movie-card">
+                <div class="movie-poster">
+                    {{with .PosterURL}}
+                    <img src="{{.}}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                    {{else}}
+                    <div class="poster-placeholder">
+                        <span class="film-mark" aria-hidden="true"></span>
+                        <span>No poster</span>
+                    </div>
+                    {{end}}
+                </div>
+                <div class="movie-card__body">
+                    <div class="movie-card__heading">
+                        <h2>{{.Title}}</h2>
+                        {{if .Rating}}
+                        <span class="movie-rating"><span class="movie-rating__label">Score </span>{{printf "%.1f" .Rating}}</span>
+                        {{end}}
+                    </div>
+                    {{if .Director}}<p class="movie-director">{{.Director}}</p>{{end}}
+                    {{if or .Year .Genre .DurationMinutes}}
+                    <ul class="movie-meta" role="list">
+                        {{if .Year}}<li>{{.Year}}</li>{{end}}
+                        {{if .Genre}}<li>{{.Genre}}</li>{{end}}
+                        {{if .DurationMinutes}}<li>{{.DurationMinutes}} min</li>{{end}}
+                    </ul>
+                    {{end}}
+                </div>
+            </li>
+            {{end}}
+        </ul>
+        {{else}}
+        <section class="empty-state">
+            <h2>No movies found</h2>
+            <p>Try a different movie title or director.</p>
+        </section>
+        {{end}}
+    </main>
+</body>
+</html>

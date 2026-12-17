@@ -40,7 +40,7 @@ func (m *MovieIndex) FindMoviesIDs(ctx context.Context, query []string) ([]int, 
 		keys = append(keys, indexKeyPrefix+word)
 	}
 
-	idsStr, err := m.rdb.SUnion(ctx, keys...).Result()
+	idsStr, err := m.rdb.SInter(ctx, keys...).Result()
 	if err != nil {
 		return nil, err
 	}

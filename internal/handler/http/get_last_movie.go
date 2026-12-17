@@ -42,12 +42,7 @@ func (h *Handler) GetLastMovie(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	lastMovieResponse := dto.Movie{
-		ID:       lastMovieResult.ID,
-		Title:    lastMovieResult.Title,
-		Year:     lastMovieResult.Year,
-		Director: lastMovieResult.Director,
-	}
+	lastMovieResponse := dto.Movie(lastMovieResult)
 
 	w.Header().Set("Content-Type", "application/json")
 

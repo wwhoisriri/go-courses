@@ -126,10 +126,25 @@ const docTemplate = `{
                 "director": {
                     "type": "string"
                 },
+                "duration_minutes": {
+                    "type": "integer"
+                },
+                "genre": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "integer"
                 },
+                "poster_image_url": {
+                    "type": "string"
+                },
+                "ratings": {
+                    "type": "number"
+                },
                 "title": {
+                    "type": "string"
+                },
+                "wikidata_id": {
                     "type": "string"
                 },
                 "year": {
@@ -143,13 +158,28 @@ const docTemplate = `{
                 "director": {
                     "type": "string"
                 },
+                "duration_minutes": {
+                    "type": "integer"
+                },
                 "error": {
+                    "type": "string"
+                },
+                "genre": {
                     "type": "string"
                 },
                 "id": {
                     "type": "integer"
                 },
+                "poster_image_url": {
+                    "type": "string"
+                },
+                "ratings": {
+                    "type": "number"
+                },
                 "title": {
+                    "type": "string"
+                },
+                "wikidata_id": {
                     "type": "string"
                 },
                 "year": {

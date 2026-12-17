@@ -22,7 +22,7 @@ import (
 func (h *Handler) GetLastMovie(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	lastMovieResult, err := h.movieUseCase.GetLastMovie(ctx)
+	lastMovieResult, err := h.moviesUseCase.GetLastMovie(ctx)
 	if ctx.Err() != nil {
 		slog.Debug("HTTP request ended", "path", r.URL.Path, "error", ctx.Err())
 		return
@@ -42,12 +42,7 @@ func (h *Handler) GetLastMovie(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	lastMovieResponse := dto.Movie{
-		ID:       lastMovieResult.ID,
-		Title:    lastMovieResult.Title,
-		Year:     lastMovieResult.Year,
-		Director: lastMovieResult.Director,
-	}
+	lastMovieResponse := dto.Movie(lastMovieResult)
 
 	w.Header().Set("Content-Type", "application/json")
 

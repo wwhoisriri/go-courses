@@ -14,7 +14,7 @@ func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
 	err := run()
 	if err != nil {
-		slog.Error("server stopped with error", "error", err)
+		slog.Error("movie service failed", "error", err)
 		os.Exit(1)
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/domain"
 )
 
 type movieProviderStub struct {

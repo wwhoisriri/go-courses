@@ -3,12 +3,12 @@ package http
 import (
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
 	"strconv"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
-	"github.com/arinamklvch/go-courses/internal/dto"
+	"github.com/wwhoisriri/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/dto"
+	"github.com/wwhoisriri/go-courses/internal/logging"
 )
 
 // @Summary Load a range of movies
@@ -24,42 +24,43 @@ import (
 // @Router /load-movies [get]
 func (h *Handler) GetMoviesRange(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	logger := logging.RequestLogger(ctx)
 
 	from, err := strconv.Atoi(r.URL.Query().Get("from"))
 	if err != nil {
-		slog.Warn("invalid HTTP range parameter", "path", r.URL.Path, "parameter", "from")
+		logger.Warn("invalid HTTP range parameter", "path", r.URL.Path, "parameter", "from")
 		http.Error(w, "query parameter 'from' must be a positive integer", http.StatusBadRequest)
 		return
 	}
 
 	to, err := strconv.Atoi(r.URL.Query().Get("to"))
 	if err != nil {
-		slog.Warn("invalid HTTP range parameter", "path", r.URL.Path, "parameter", "to")
+		logger.Warn("invalid HTTP range parameter", "path", r.URL.Path, "parameter", "to")
 		http.Error(w, "query parameter 'to' must be an integer", http.StatusBadRequest)
 		return
 	}
 
 	loadMoviesRangeResult, successCount, err := h.moviesUseCase.GetMoviesRange(ctx, from, to)
 	if ctx.Err() != nil {
-		slog.Debug("HTTP request ended", "path", r.URL.Path, "from", from, "to", to, "error", ctx.Err())
+		logger.Warn("HTTP request ended", "path", r.URL.Path, "from", from, "to", to, "error", ctx.Err())
 		return
 	}
 	if err != nil {
 		switch {
 		case errors.Is(err, domain.ErrIncorrectID):
-			slog.Warn("invalid HTTP movie range", "path", r.URL.Path, "from", from, "to", to, "error", err)
+			logger.Warn("invalid HTTP movie range", "path", r.URL.Path, "from", from, "to", to, "error", err)
 			http.Error(w, "query parameter 'from' must be a positive integer", http.StatusBadRequest)
 		case errors.Is(err, domain.ErrInvalidRange):
-			slog.Warn("invalid HTTP movie range", "path", r.URL.Path, "from", from, "to", to, "error", err)
+			logger.Warn("invalid HTTP movie range", "path", r.URL.Path, "from", from, "to", to, "error", err)
 			http.Error(w, "query parameter 'from' must be less than or equal to 'to'", http.StatusBadRequest)
 		default:
-			slog.Error("get movies range failed", "path", r.URL.Path, "from", from, "to", to, "error", err)
+			logger.Error("get movies range failed", "path", r.URL.Path, "from", from, "to", to, "error", err)
 			http.Error(w, "failed to load movies", http.StatusInternalServerError)
 		}
 		return
 	}
 
-	slog.Debug("HTTP movie range read", "path", r.URL.Path, "from", from, "to", to, "found", successCount, "requested", to-from+1)
+	logger.Debug("HTTP movie range read", "path", r.URL.Path, "from", from, "to", to, "found", successCount, "requested", to-from+1)
 
 	loadMoviesRangeResponse := make([]dto.MovieResponse, 0, len(loadMoviesRangeResult))
 	for _, movieResult := range loadMoviesRangeResult {
@@ -80,11 +81,12 @@ func (h *Handler) GetMoviesRange(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	if successCount == 0 {
+		logger.Warn("no movies found in range", "path", r.URL.Path, "from", from, "to", to)
 		w.WriteHeader(http.StatusBadGateway)
 	}
 
 	err = json.NewEncoder(w).Encode(loadMoviesRangeResponse)
 	if err != nil {
-		slog.Error("write HTTP JSON response failed", "path", r.URL.Path, "from", from, "to", to, "error", err)
+		logger.Error("write HTTP JSON response failed", "path", r.URL.Path, "from", from, "to", to, "error", err)
 	}
 }

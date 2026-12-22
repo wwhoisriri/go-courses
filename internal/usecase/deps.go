@@ -3,7 +3,7 @@ package usecase
 import (
 	"context"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/domain"
 )
 
 type MoviesUseCase interface {
@@ -34,4 +34,5 @@ type MovieStorage interface {
 	GetSavedMoviesIDs(ctx context.Context) ([]int, error)
 	GetMoviesForIndex(ctx context.Context) ([]domain.MovieIndexEntry, error)
 	GetMoviesByIDs(ctx context.Context, ids []int) ([]domain.Movie, error)
+	GetMovieCountsByYear(ctx context.Context) ([]domain.MovieYearCount, error)
 }

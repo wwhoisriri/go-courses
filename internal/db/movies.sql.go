@@ -34,6 +34,38 @@ func (q *Queries) GetLastMovie(ctx context.Context) (Movie, error) {
 	return i, err
 }
 
+const getMovieCountsByYear = `-- name: GetMovieCountsByYear :many
+SELECT year, COUNT(*) AS movie_count
+FROM movies
+GROUP BY year
+ORDER BY year
+`
+
+type GetMovieCountsByYearRow struct {
+	Year       int32
+	MovieCount int64
+}
+
+func (q *Queries) GetMovieCountsByYear(ctx context.Context) ([]GetMovieCountsByYearRow, error) {
+	rows, err := q.db.Query(ctx, getMovieCountsByYear)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetMovieCountsByYearRow{}
+	for rows.Next() {
+		var i GetMovieCountsByYearRow
+		if err := rows.Scan(&i.Year, &i.MovieCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getMoviesByIDs = `-- name: GetMoviesByIDs :many
 SELECT id, title, year, director, genre, duration_minutes, wikidata_id, poster_url, rating
 FROM movies

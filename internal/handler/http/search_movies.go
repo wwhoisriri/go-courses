@@ -2,26 +2,27 @@ package http
 
 import (
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"strings"
 
-	"github.com/arinamklvch/go-courses/internal/dto"
+	"github.com/wwhoisriri/go-courses/internal/dto"
+	"github.com/wwhoisriri/go-courses/internal/logging"
 )
 
 func (h *Handler) SearchMovies(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	logger := logging.RequestLogger(ctx)
 
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if query == "" {
-		slog.Warn("invalid HTTP search parameter", "path", r.URL.Path, "parameter", "q")
+		logger.Warn("invalid HTTP search parameter", "path", r.URL.Path, "parameter", "q")
 		http.Error(w, "query parameter 'q' is empty", http.StatusBadRequest)
 		return
 	}
 
 	moviesFound, err := h.moviesUseCase.SearchMovies(ctx, query)
 	if err != nil {
-		slog.Error("search movies failed", "path", r.URL.Path, "error", err)
+		logger.Error("search movies failed", "path", r.URL.Path, "error", err)
 		http.Error(w, "failed to search movies", http.StatusInternalServerError)
 		return
 	}
@@ -35,6 +36,6 @@ func (h *Handler) SearchMovies(w http.ResponseWriter, r *http.Request) {
 
 	err = json.NewEncoder(w).Encode(moviesFoundResponse)
 	if err != nil {
-		slog.Error("write HTTP JSON response failed", "path", r.URL.Path, "error", err)
+		logger.Error("write HTTP JSON response failed", "path", r.URL.Path, "error", err)
 	}
 }

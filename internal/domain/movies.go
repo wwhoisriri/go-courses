@@ -22,3 +22,8 @@ type MovieResult struct {
 	Movie Movie
 	Error error
 }
+
+type MovieYearCount struct {
+	Year  int
+	Count int64
+}

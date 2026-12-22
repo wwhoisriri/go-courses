@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
-	"github.com/arinamklvch/go-courses/internal/pb"
-	"github.com/arinamklvch/go-courses/internal/usecase"
+	"github.com/wwhoisriri/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/pb"
+	"github.com/wwhoisriri/go-courses/internal/usecase"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )

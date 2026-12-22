@@ -14,6 +14,6 @@ WORKDIR /build
 
 COPY --from=builder /app /app
 COPY --from=builder /build/migrations/ /build/migrations/
-COPY --from=builder /build/html/ /build/html/
+COPY --from=builder /build/web/ /build/web/
 
 CMD ["/app"]

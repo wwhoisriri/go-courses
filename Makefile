@@ -2,7 +2,7 @@ GOCACHE ?= /tmp/go-build
 GOLANGCI_LINT ?= golangci-lint
 SWAG ?= go run github.com/swaggo/swag/cmd/swag@v1.8.1
 
-.PHONY: fmt fmt-check lint vet build run logs down ci swagger
+.PHONY: fmt fmt-check lint vet build test run logs down ci swagger
 .PHONY: postgres-up postgres-stop redis-up redis-stop
 
 fmt: ## Format Go files
@@ -19,6 +19,9 @@ vet: ## Run go vet
 
 build: ## Build all packages
 	GOCACHE=$(GOCACHE) go build ./...
+
+test: ## Run all Go tests
+	GOCACHE=$(GOCACHE) go test ./...
 
 run: ## Build the application image and start all Compose services in the background
 	docker compose up --build -d

@@ -3,7 +3,7 @@ package usecase
 import (
 	"context"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/domain"
 )
 
 func (m *MovieService) GetLastMovie(ctx context.Context) (domain.Movie, error) {

@@ -1,7 +1,7 @@
 package http
 
 import (
-	"github.com/arinamklvch/go-courses/internal/usecase"
+	"github.com/wwhoisriri/go-courses/internal/usecase"
 )
 
 type Handler struct {

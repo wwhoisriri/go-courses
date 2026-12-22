@@ -3,27 +3,29 @@ package grpc
 import (
 	"context"
 	"errors"
-	"log/slog"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
-	"github.com/arinamklvch/go-courses/internal/pb"
+	"github.com/wwhoisriri/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/logging"
+	"github.com/wwhoisriri/go-courses/internal/pb"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
 func (s *GRPCServer) GetLastMovie(ctx context.Context, _ *pb.GetLastMovieRequest) (*pb.Movie, error) {
+	logger := logging.RequestLogger(ctx)
+
 	lastMovie, err := s.movieUseCase.GetLastMovie(ctx)
 	if ctx.Err() != nil {
-		slog.Debug("gRPC request ended", "method", "GetLastMovie", "error", ctx.Err())
+		logger.Warn("gRPC request ended", "method", "GetLastMovie", "error", ctx.Err())
 		return nil, status.FromContextError(ctx.Err()).Err()
 	}
 
 	if err != nil {
 		if errors.Is(err, domain.ErrMovieNotFound) {
-			slog.Debug("no movies found", "method", "GetLastMovie")
+			logger.Warn("no movies found", "method", "GetLastMovie")
 			return nil, status.Error(codes.NotFound, "no movies found")
 		}
-		slog.Error("get last movie failed", "method", "GetLastMovie", "error", err)
+		logger.Error("get last movie failed", "method", "GetLastMovie", "error", err)
 		code := codes.Unavailable
 		if errors.Is(err, domain.ErrCreateMovieRequest) {
 			code = codes.Internal

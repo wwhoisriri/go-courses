@@ -1,8 +1,8 @@
 package grpc
 
 import (
-	"github.com/arinamklvch/go-courses/internal/pb"
-	"github.com/arinamklvch/go-courses/internal/usecase"
+	"github.com/wwhoisriri/go-courses/internal/pb"
+	"github.com/wwhoisriri/go-courses/internal/usecase"
 )
 
 type GRPCServer struct {

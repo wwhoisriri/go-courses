@@ -24,7 +24,7 @@ func newMovieIndexWithStub(t *testing.T, stub *movieIndexRedisStub) *MovieIndex 
 		}
 		return stub.err
 	}
-	return NewMovieIndex(newRedisClientWithStub(t, &stub.redisCommandStub))
+	return NewMovieIndex(newRedisClientWithStub(t, &stub.redisCommandStub), newTestDependencyMetrics())
 }
 
 func TestMovieIndexAddMovieToIndexAddsIDForEachWord(t *testing.T) {

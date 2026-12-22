@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/domain"
 )
 
 func (s storageStub) GetMoviesForIndex(context.Context) ([]domain.MovieIndexEntry, error) {

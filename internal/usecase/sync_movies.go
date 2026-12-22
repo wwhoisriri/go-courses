@@ -4,19 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"sync"
 	"time"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/logging"
 )
 
 const workersCnt = 10
 
 func (m *MovieService) SyncMovies(ctx context.Context) error {
+	logger := logging.RequestLogger(ctx)
 	syncErrors := []error{}
 	startedAt := time.Now()
-	slog.Info("movie sync started")
+	logger.Info("movie sync started")
 
 	lastRemoteMovieID, err := FindLastRemoteMovieID(ctx, m.MovieProvider)
 	if err != nil {
@@ -39,7 +40,7 @@ func (m *MovieService) SyncMovies(ctx context.Context) error {
 			missingCount--
 		}
 	}
-	slog.Info("movie sync planned", "last_remote_id", lastRemoteMovieID, "missing", missingCount)
+	logger.Info("movie sync planned", "last_remote_id", lastRemoteMovieID, "missing", missingCount)
 
 	jobs := make(chan int, workersCnt)
 	moviesRequestsResponses := make(chan domain.MovieResult, workersCnt)
@@ -78,17 +79,22 @@ func (m *MovieService) SyncMovies(ctx context.Context) error {
 	for movieResult := range moviesRequestsResponses {
 		processedCount++
 		if movieResult.Error != nil {
+			m.metrics.recordMovieLoad(movieResult.Error)
+			logger.Error("movie download failed", "movie_id", movieResult.ID, "error", movieResult.Error)
 			syncErrors = append(syncErrors, fmt.Errorf("download movie %d: %w", movieResult.ID, movieResult.Error))
 		} else {
 			err := m.MovieStorage.InsertMovie(ctx, movieResult.Movie)
+			m.metrics.recordMovieLoad(err)
 			if err != nil {
+				logger.Error("movie save failed", "movie_id", movieResult.ID, "error", err)
 				syncErrors = append(syncErrors, fmt.Errorf("save movie %d to database: %w", movieResult.ID, err))
 			} else {
 				savedCount++
+				logger.Info("movie loaded", "movie_id", movieResult.Movie.ID, "title", movieResult.Movie.Title, "year", movieResult.Movie.Year)
 			}
 		}
 		if processedCount%5000 == 0 {
-			slog.Info("movie sync progress", "processed", processedCount, "total", missingCount, "saved", savedCount, "failed", processedCount-savedCount, "elapsed", time.Since(startedAt).Round(time.Second))
+			logger.Info("movie sync progress", "processed", processedCount, "total", missingCount, "saved", savedCount, "failed", processedCount-savedCount, "elapsed", time.Since(startedAt).Round(time.Second))
 		}
 	}
 
@@ -96,9 +102,9 @@ func (m *MovieService) SyncMovies(ctx context.Context) error {
 		syncErrors = append(syncErrors, fmt.Errorf("sync movies interrupted: %w", ctx.Err()))
 	}
 	if len(syncErrors) > 0 {
-		slog.Warn("movie sync failed", "processed", processedCount, "total", missingCount, "saved", savedCount, "failed", processedCount-savedCount, "elapsed", time.Since(startedAt).Round(time.Second))
+		logger.Warn("movie sync failed", "processed", processedCount, "total", missingCount, "saved", savedCount, "failed", processedCount-savedCount, "elapsed", time.Since(startedAt).Round(time.Second))
 	} else {
-		slog.Info("movie sync completed", "processed", processedCount, "total", missingCount, "saved", savedCount, "failed", processedCount-savedCount, "elapsed", time.Since(startedAt).Round(time.Second))
+		logger.Info("movie sync completed", "processed", processedCount, "total", missingCount, "saved", savedCount, "failed", processedCount-savedCount, "elapsed", time.Since(startedAt).Round(time.Second))
 	}
 	return errors.Join(syncErrors...)
 }

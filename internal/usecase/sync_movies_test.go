@@ -6,7 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/wwhoisriri/go-courses/internal/domain"
 )
 
 func (s *storageStub) GetSavedMoviesIDs(context.Context) ([]int, error) {
@@ -21,6 +22,7 @@ func (s *storageStub) InsertMovie(_ context.Context, movie domain.Movie) error {
 func TestSyncMoviesSavesMissingMovies(t *testing.T) {
 	storage := &storageStub{savedIDs: []int{2}}
 	m := &MovieService{
+		metrics:       NewBusinessMetrics(prometheus.NewRegistry()),
 		MovieProvider: &movieProviderStub{ids: []int{1, 2, 3}},
 		MovieStorage:  storage,
 	}
@@ -41,6 +43,7 @@ func TestSyncMoviesReturnsDownloadError(t *testing.T) {
 	downloadErr := errors.New("movie download failed")
 	storage := &storageStub{savedIDs: []int{2}}
 	m := &MovieService{
+		metrics: NewBusinessMetrics(prometheus.NewRegistry()),
 		MovieProvider: &movieProviderStub{
 			ids:      []int{1, 2, 3},
 			retryID:  3,
@@ -64,6 +67,7 @@ func TestSyncMoviesReturnsInsertError(t *testing.T) {
 	insertErr := errors.New("movie insert failed")
 	storage := &storageStub{err: insertErr}
 	m := &MovieService{
+		metrics:       NewBusinessMetrics(prometheus.NewRegistry()),
 		MovieProvider: &movieProviderStub{ids: []int{1}},
 		MovieStorage:  storage,
 	}

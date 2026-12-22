@@ -6,12 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/wwhoisriri/go-courses/internal/domain"
 )
 
 func TestSearchPageRendersSearchForm(t *testing.T) {
 	t.Chdir("../../..")
-	handler := NewHandler(nil).Routes()
+	handler := NewHandler(nil).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
 
@@ -35,7 +36,7 @@ func TestResultsPageRendersMovie(t *testing.T) {
 	stub := moviesUseCaseStub{
 		movies: []domain.Movie{{Title: "Solaris", PosterURL: "https://example.com/solaris.jpg", Rating: 8.5}},
 	}
-	handler := NewHandler(stub).Routes()
+	handler := NewHandler(stub).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/results?q=Solaris", nil)
 	rec := httptest.NewRecorder()
 
@@ -56,7 +57,7 @@ func TestResultsPageRendersMovie(t *testing.T) {
 
 func TestResultsPageShowsNoMatchingMovies(t *testing.T) {
 	t.Chdir("../../..")
-	handler := NewHandler(moviesUseCaseStub{}).Routes()
+	handler := NewHandler(moviesUseCaseStub{}).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/results?q=Unknown", nil)
 	rec := httptest.NewRecorder()
 

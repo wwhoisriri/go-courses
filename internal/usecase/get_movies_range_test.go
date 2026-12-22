@@ -5,7 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/wwhoisriri/go-courses/internal/domain"
 )
 
 type storageStub struct {
@@ -23,7 +24,7 @@ func (s storageStub) GetMoviesRange(context.Context, int, int) ([]domain.Movie, 
 }
 
 func TestGetMoviesRangeRejectsZeroFrom(t *testing.T) {
-	m := &MovieService{}
+	m := &MovieService{metrics: NewBusinessMetrics(prometheus.NewRegistry())}
 
 	_, _, err := m.GetMoviesRange(t.Context(), 0, 3)
 	if !errors.Is(err, domain.ErrIncorrectID) {
@@ -32,7 +33,7 @@ func TestGetMoviesRangeRejectsZeroFrom(t *testing.T) {
 }
 
 func TestGetMoviesRangeRejectsReversedRange(t *testing.T) {
-	m := &MovieService{}
+	m := &MovieService{metrics: NewBusinessMetrics(prometheus.NewRegistry())}
 
 	_, _, err := m.GetMoviesRange(t.Context(), 5, 1)
 	if !errors.Is(err, domain.ErrInvalidRange) {
@@ -42,6 +43,7 @@ func TestGetMoviesRangeRejectsReversedRange(t *testing.T) {
 
 func TestGetMoviesRangeFindsMovieInSingleIDRange(t *testing.T) {
 	m := &MovieService{
+		metrics: NewBusinessMetrics(prometheus.NewRegistry()),
 		MovieStorage: &storageStub{
 			movies: []domain.Movie{{ID: 2}},
 		},
@@ -58,6 +60,7 @@ func TestGetMoviesRangeFindsMovieInSingleIDRange(t *testing.T) {
 
 func TestGetMoviesRangeReturnsOrderedResultsWithMissingMovie(t *testing.T) {
 	m := &MovieService{
+		metrics: NewBusinessMetrics(prometheus.NewRegistry()),
 		MovieStorage: &storageStub{
 			movies: []domain.Movie{{ID: 3}, {ID: 1}},
 		},
@@ -87,6 +90,7 @@ func TestGetMoviesRangeReturnsOrderedResultsWithMissingMovie(t *testing.T) {
 func TestGetMoviesRangeReturnsStorageError(t *testing.T) {
 	storageErr := errors.New("storage unavailable")
 	m := &MovieService{
+		metrics: NewBusinessMetrics(prometheus.NewRegistry()),
 		MovieStorage: &storageStub{
 			err: storageErr,
 		},

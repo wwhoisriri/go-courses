@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/domain"
 )
 
 func TestGetMovieReturnsMovie(t *testing.T) {
@@ -21,7 +21,7 @@ func TestGetMovieReturnsMovie(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":1,"title":"Solaris"}`))
 	}))
 	defer server.Close()
-	client := NewMovieClient(server.Client(), server.URL+"/")
+	client := NewMovieClient(server.Client(), server.URL+"/", newTestDependencyMetrics())
 
 	movie, err := client.GetMovie(t.Context(), 1)
 	if err != nil {
@@ -50,7 +50,7 @@ func TestGetMovieReturnsMovieWithMetadata(t *testing.T) {
 		}`))
 	}))
 	defer server.Close()
-	client := NewMovieClient(server.Client(), server.URL)
+	client := NewMovieClient(server.Client(), server.URL, newTestDependencyMetrics())
 
 	movie, err := client.GetMovie(t.Context(), 1)
 	if err != nil {
@@ -76,7 +76,7 @@ func TestGetMovieReturnsMovieWithMetadata(t *testing.T) {
 func TestGetMovieReturnsNotFound(t *testing.T) {
 	server := httptest.NewServer(http.NotFoundHandler())
 	defer server.Close()
-	client := NewMovieClient(server.Client(), server.URL)
+	client := NewMovieClient(server.Client(), server.URL, newTestDependencyMetrics())
 
 	movie, err := client.GetMovie(t.Context(), 1)
 	if !errors.Is(err, domain.ErrMovieNotFound) {
@@ -92,7 +92,7 @@ func TestGetMovieReturnsUpstreamStatusError(t *testing.T) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer server.Close()
-	client := NewMovieClient(server.Client(), server.URL)
+	client := NewMovieClient(server.Client(), server.URL, newTestDependencyMetrics())
 
 	movie, err := client.GetMovie(t.Context(), 1)
 	if err == nil || !strings.Contains(err.Error(), "HTTP 503") {
@@ -109,7 +109,7 @@ func TestGetMovieReturnsInvalidJSONError(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":]}`))
 	}))
 	defer server.Close()
-	client := NewMovieClient(server.Client(), server.URL)
+	client := NewMovieClient(server.Client(), server.URL, newTestDependencyMetrics())
 
 	movie, err := client.GetMovie(t.Context(), 1)
 	var syntaxErr *json.SyntaxError
@@ -122,7 +122,7 @@ func TestGetMovieReturnsInvalidJSONError(t *testing.T) {
 }
 
 func TestGetMovieReturnsRequestCreationError(t *testing.T) {
-	client := NewMovieClient(http.DefaultClient, "http://invalid host")
+	client := NewMovieClient(http.DefaultClient, "http://invalid host", newTestDependencyMetrics())
 
 	movie, err := client.GetMovie(t.Context(), 1)
 	if !errors.Is(err, domain.ErrCreateMovieRequest) {
@@ -136,7 +136,7 @@ func TestGetMovieReturnsRequestCreationError(t *testing.T) {
 func TestGetMovieReturnsCanceledRequestError(t *testing.T) {
 	server := httptest.NewServer(http.NotFoundHandler())
 	defer server.Close()
-	client := NewMovieClient(server.Client(), server.URL)
+	client := NewMovieClient(server.Client(), server.URL, newTestDependencyMetrics())
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 

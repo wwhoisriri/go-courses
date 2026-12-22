@@ -3,11 +3,11 @@ package http
 import (
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
-	"github.com/arinamklvch/go-courses/internal/dto"
+	"github.com/wwhoisriri/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/dto"
+	"github.com/wwhoisriri/go-courses/internal/logging"
 )
 
 // @Summary Get the last available movie
@@ -21,19 +21,20 @@ import (
 // @Router /last-movie [get]
 func (h *Handler) GetLastMovie(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	logger := logging.RequestLogger(ctx)
 
 	lastMovieResult, err := h.moviesUseCase.GetLastMovie(ctx)
 	if ctx.Err() != nil {
-		slog.Debug("HTTP request ended", "path", r.URL.Path, "error", ctx.Err())
+		logger.Warn("HTTP request ended", "path", r.URL.Path, "error", ctx.Err())
 		return
 	}
 	if err != nil {
 		if errors.Is(err, domain.ErrMovieNotFound) {
-			slog.Debug("no movies found", "path", r.URL.Path)
+			logger.Warn("no movies found", "path", r.URL.Path)
 			http.Error(w, "no movies found", http.StatusNotFound)
 			return
 		}
-		slog.Error("get last movie failed", "path", r.URL.Path, "error", err)
+		logger.Error("get last movie failed", "path", r.URL.Path, "error", err)
 		status := http.StatusBadGateway
 		if errors.Is(err, domain.ErrCreateMovieRequest) {
 			status = http.StatusInternalServerError
@@ -48,6 +49,6 @@ func (h *Handler) GetLastMovie(w http.ResponseWriter, r *http.Request) {
 
 	err = json.NewEncoder(w).Encode(lastMovieResponse)
 	if err != nil {
-		slog.Error("write HTTP JSON response failed", "path", r.URL.Path, "error", err)
+		logger.Error("write HTTP JSON response failed", "path", r.URL.Path, "error", err)
 	}
 }

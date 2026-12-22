@@ -36,3 +36,9 @@ FROM movies;
 SELECT *
 FROM movies
 WHERE id = ANY(sqlc.arg(ids)::bigint[]);
+
+-- name: GetMovieCountsByYear :many
+SELECT year, COUNT(*) AS movie_count
+FROM movies
+GROUP BY year
+ORDER BY year;

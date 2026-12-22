@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/domain"
 )
 
 func (m *MovieService) GetMoviesRange(ctx context.Context, from int, to int) ([]domain.MovieResult, int, error) {
@@ -43,6 +43,8 @@ func (m *MovieService) GetMoviesRange(ctx context.Context, from int, to int) ([]
 		})
 		successCount++
 	}
+
+	m.metrics.recordMovieLookup(successCount, len(movieResults)-successCount)
 
 	return movieResults, successCount, nil
 }

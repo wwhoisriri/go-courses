@@ -10,12 +10,12 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/db"
-	"github.com/arinamklvch/go-courses/internal/domain"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/wwhoisriri/go-courses/internal/db"
+	"github.com/wwhoisriri/go-courses/internal/domain"
 )
 
 type movieStorageDBStub struct {
@@ -123,7 +123,7 @@ func movieRowWithoutMetadata() []any {
 
 func TestMovieStorageInsertMovieWithMetadata(t *testing.T) {
 	stub := &movieStorageDBStub{}
-	storage := &MovieStorage{queries: db.New(stub)}
+	storage := &MovieStorage{queries: db.New(stub), metrics: newTestDependencyMetrics()}
 	movie := movieWithMetadata
 	movie.Rating = 8.76
 
@@ -139,7 +139,7 @@ func TestMovieStorageInsertMovieWithMetadata(t *testing.T) {
 
 func TestMovieStorageInsertMovieStoresMissingMetadataAsNull(t *testing.T) {
 	stub := &movieStorageDBStub{}
-	storage := &MovieStorage{queries: db.New(stub)}
+	storage := &MovieStorage{queries: db.New(stub), metrics: newTestDependencyMetrics()}
 	movie := domain.Movie{ID: 7, Title: "Stalker", Year: 1979, Director: "Andrei Tarkovsky"}
 
 	err := storage.InsertMovie(t.Context(), movie)
@@ -172,7 +172,7 @@ func TestMovieStorageInsertMovieReturnsConnectionError(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	storage := NewMovieStorage(pool)
+	storage := NewMovieStorage(pool, newTestDependencyMetrics())
 
 	err = storage.InsertMovie(t.Context(), movieWithMetadata)
 	if !errors.Is(err, connectionErr) {
@@ -182,7 +182,7 @@ func TestMovieStorageInsertMovieReturnsConnectionError(t *testing.T) {
 
 func TestMovieStorageGetLastMovieReturnsMovie(t *testing.T) {
 	stub := &movieStorageDBStub{rows: [][]any{movieRowWithMetadata()}}
-	storage := &MovieStorage{queries: db.New(stub)}
+	storage := &MovieStorage{queries: db.New(stub), metrics: newTestDependencyMetrics()}
 
 	movie, err := storage.GetLastMovie(t.Context())
 	if err != nil {
@@ -194,7 +194,7 @@ func TestMovieStorageGetLastMovieReturnsMovie(t *testing.T) {
 }
 
 func TestMovieStorageGetLastMovieReturnsNotFound(t *testing.T) {
-	storage := &MovieStorage{queries: db.New(&movieStorageDBStub{})}
+	storage := &MovieStorage{queries: db.New(&movieStorageDBStub{}), metrics: newTestDependencyMetrics()}
 
 	movie, err := storage.GetLastMovie(t.Context())
 	if !errors.Is(err, domain.ErrMovieNotFound) {
@@ -207,7 +207,7 @@ func TestMovieStorageGetLastMovieReturnsNotFound(t *testing.T) {
 
 func TestMovieStorageGetLastMovieReturnsDatabaseError(t *testing.T) {
 	databaseErr := errors.New("query failed")
-	storage := &MovieStorage{queries: db.New(&movieStorageDBStub{err: databaseErr})}
+	storage := &MovieStorage{queries: db.New(&movieStorageDBStub{err: databaseErr}), metrics: newTestDependencyMetrics()}
 
 	movie, err := storage.GetLastMovie(t.Context())
 	if !errors.Is(err, databaseErr) {
@@ -220,7 +220,7 @@ func TestMovieStorageGetLastMovieReturnsDatabaseError(t *testing.T) {
 
 func TestMovieStorageGetMoviesRangeReturnsMovies(t *testing.T) {
 	stub := &movieStorageDBStub{rows: [][]any{movieRowWithMetadata(), movieRowWithoutMetadata()}}
-	storage := &MovieStorage{queries: db.New(stub)}
+	storage := &MovieStorage{queries: db.New(stub), metrics: newTestDependencyMetrics()}
 
 	movies, err := storage.GetMoviesRange(t.Context(), 3, 7)
 	if err != nil {
@@ -238,7 +238,7 @@ func TestMovieStorageGetMoviesRangeReturnsMovies(t *testing.T) {
 
 func TestMovieStorageGetMoviesByIDsReturnsMovies(t *testing.T) {
 	stub := &movieStorageDBStub{rows: [][]any{movieRowWithMetadata()}}
-	storage := &MovieStorage{queries: db.New(stub)}
+	storage := &MovieStorage{queries: db.New(stub), metrics: newTestDependencyMetrics()}
 
 	movies, err := storage.GetMoviesByIDs(t.Context(), []int{8, 3})
 	if err != nil {
@@ -254,7 +254,7 @@ func TestMovieStorageGetMoviesByIDsReturnsMovies(t *testing.T) {
 
 func TestMovieStorageGetMoviesForIndexReturnsEntries(t *testing.T) {
 	stub := &movieStorageDBStub{rows: [][]any{{int64(3), "Solaris", "Andrei Tarkovsky"}}}
-	storage := &MovieStorage{queries: db.New(stub)}
+	storage := &MovieStorage{queries: db.New(stub), metrics: newTestDependencyMetrics()}
 
 	entries, err := storage.GetMoviesForIndex(t.Context())
 	if err != nil {
@@ -268,7 +268,7 @@ func TestMovieStorageGetMoviesForIndexReturnsEntries(t *testing.T) {
 
 func TestMovieStorageGetSavedMoviesIDsReturnsIDs(t *testing.T) {
 	stub := &movieStorageDBStub{rows: [][]any{{int64(3)}, {int64(7)}}}
-	storage := &MovieStorage{queries: db.New(stub)}
+	storage := &MovieStorage{queries: db.New(stub), metrics: newTestDependencyMetrics()}
 
 	ids, err := storage.GetSavedMoviesIDs(t.Context())
 	if err != nil {
@@ -281,7 +281,7 @@ func TestMovieStorageGetSavedMoviesIDsReturnsIDs(t *testing.T) {
 }
 
 func TestMovieStorageReturnsEmptyLists(t *testing.T) {
-	storage := &MovieStorage{queries: db.New(&movieStorageDBStub{})}
+	storage := &MovieStorage{queries: db.New(&movieStorageDBStub{}), metrics: newTestDependencyMetrics()}
 	ctx := t.Context()
 
 	if movies, err := storage.GetMoviesRange(ctx, 3, 7); err != nil || movies == nil || len(movies) != 0 {
@@ -310,7 +310,7 @@ func TestMovieStorageReturnsErrorsWhenReadingLists(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			storage := &MovieStorage{queries: db.New(&test.stub)}
+			storage := &MovieStorage{queries: db.New(&test.stub), metrics: newTestDependencyMetrics()}
 			ctx := t.Context()
 
 			if movies, err := storage.GetMoviesRange(ctx, 3, 7); !errors.Is(err, databaseErr) || movies != nil {
@@ -332,7 +332,7 @@ func TestMovieStorageReturnsErrorsWhenReadingLists(t *testing.T) {
 func TestMovieStorageReturnsRatingDecodeError(t *testing.T) {
 	row := movieRowWithMetadata()
 	row[8] = pgtype.Numeric{Int: big.NewInt(1), Exp: 309, Valid: true}
-	storage := &MovieStorage{queries: db.New(&movieStorageDBStub{rows: [][]any{row}})}
+	storage := &MovieStorage{queries: db.New(&movieStorageDBStub{rows: [][]any{row}}), metrics: newTestDependencyMetrics()}
 	ctx := t.Context()
 
 	if movie, err := storage.GetLastMovie(ctx); !errors.Is(err, strconv.ErrRange) || movie != (domain.Movie{}) {

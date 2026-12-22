@@ -8,8 +8,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
-	"github.com/arinamklvch/go-courses/internal/dto"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/wwhoisriri/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/dto"
 )
 
 func (s moviesUseCaseStub) GetMoviesRange(context.Context, int, int) ([]domain.MovieResult, int, error) {
@@ -34,7 +35,7 @@ func TestLoadMoviesReturnsMovie(t *testing.T) {
 		},
 		successCount: 1,
 	}
-	handler := NewHandler(stub).Routes()
+	handler := NewHandler(stub).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/load-movies?from=1&to=1", nil)
 	rec := httptest.NewRecorder()
 
@@ -73,7 +74,7 @@ func TestLoadMoviesReturnsMovieAndNotFoundError(t *testing.T) {
 		},
 		successCount: 1,
 	}
-	handler := NewHandler(stub).Routes()
+	handler := NewHandler(stub).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/load-movies?from=1&to=2", nil)
 	rec := httptest.NewRecorder()
 
@@ -108,7 +109,7 @@ func TestLoadMoviesReturnsBadGatewayWhenNoMoviesFound(t *testing.T) {
 			{ID: 2, Error: domain.ErrMovieNotFound},
 		},
 	}
-	handler := NewHandler(stub).Routes()
+	handler := NewHandler(stub).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/load-movies?from=1&to=2", nil)
 	rec := httptest.NewRecorder()
 
@@ -134,7 +135,7 @@ func TestLoadMoviesReturnsBadGatewayWhenNoMoviesFound(t *testing.T) {
 }
 
 func TestLoadMoviesRejectsNonNumericFrom(t *testing.T) {
-	handler := NewHandler(nil).Routes()
+	handler := NewHandler(nil).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/load-movies?from=abc&to=2", nil)
 	rec := httptest.NewRecorder()
 
@@ -145,7 +146,7 @@ func TestLoadMoviesRejectsNonNumericFrom(t *testing.T) {
 }
 
 func TestLoadMoviesRejectsMissingTo(t *testing.T) {
-	handler := NewHandler(nil).Routes()
+	handler := NewHandler(nil).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/load-movies?from=1", nil)
 	rec := httptest.NewRecorder()
 
@@ -157,7 +158,7 @@ func TestLoadMoviesRejectsMissingTo(t *testing.T) {
 
 func TestLoadMoviesRejectsInvalidRange(t *testing.T) {
 	stub := moviesUseCaseStub{err: domain.ErrInvalidRange}
-	handler := NewHandler(stub).Routes()
+	handler := NewHandler(stub).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/load-movies?from=3&to=1", nil)
 	rec := httptest.NewRecorder()
 
@@ -169,7 +170,7 @@ func TestLoadMoviesRejectsInvalidRange(t *testing.T) {
 
 func TestLoadMoviesRejectsNonPositiveFrom(t *testing.T) {
 	stub := moviesUseCaseStub{err: domain.ErrIncorrectID}
-	handler := NewHandler(stub).Routes()
+	handler := NewHandler(stub).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/load-movies?from=0&to=1", nil)
 	rec := httptest.NewRecorder()
 
@@ -181,7 +182,7 @@ func TestLoadMoviesRejectsNonPositiveFrom(t *testing.T) {
 
 func TestLoadMoviesReturnsInternalServerError(t *testing.T) {
 	stub := moviesUseCaseStub{err: errors.New("storage failed")}
-	handler := NewHandler(stub).Routes()
+	handler := NewHandler(stub).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/load-movies?from=1&to=2", nil)
 	rec := httptest.NewRecorder()
 

@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
 	"github.com/redis/go-redis/v9"
+	"github.com/wwhoisriri/go-courses/internal/domain"
 )
 
 func TestSearchCacheGetReturnsCachedMovies(t *testing.T) {
@@ -17,7 +17,7 @@ func TestSearchCacheGetReturnsCachedMovies(t *testing.T) {
 		cmd.(*redis.StringCmd).SetVal(`[{"ID":3,"Title":"Solaris","Rating":8.8}]`)
 		return nil
 	}}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 
 	movies, found, err := cache.Get(t.Context(), "Solaris")
 	if err != nil {
@@ -37,7 +37,7 @@ func TestSearchCacheGetReturnsCachedEmptyList(t *testing.T) {
 		cmd.(*redis.StringCmd).SetVal(`[]`)
 		return nil
 	}}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 
 	movies, found, err := cache.Get(t.Context(), "missing movie")
 	if err != nil || !found || movies == nil || len(movies) != 0 {
@@ -47,7 +47,7 @@ func TestSearchCacheGetReturnsCachedEmptyList(t *testing.T) {
 
 func TestSearchCacheGetReturnsMissWhenKeyIsMissing(t *testing.T) {
 	stub := &redisCommandStub{reply: func(redis.Cmder) error { return redis.Nil }}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 
 	movies, found, err := cache.Get(t.Context(), "Solaris")
 	if err != nil || found || movies != nil {
@@ -58,7 +58,7 @@ func TestSearchCacheGetReturnsMissWhenKeyIsMissing(t *testing.T) {
 func TestSearchCacheGetReturnsRedisError(t *testing.T) {
 	redisErr := errors.New("Redis read failed")
 	stub := &redisCommandStub{reply: func(redis.Cmder) error { return redisErr }}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 
 	movies, found, err := cache.Get(t.Context(), "Solaris")
 	if !errors.Is(err, redisErr) || found || movies != nil {
@@ -71,7 +71,7 @@ func TestSearchCacheGetReturnsInvalidJSONError(t *testing.T) {
 		cmd.(*redis.StringCmd).SetVal(`[}`)
 		return nil
 	}}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 
 	movies, found, err := cache.Get(t.Context(), "Solaris")
 	var syntaxErr *json.SyntaxError
@@ -82,7 +82,7 @@ func TestSearchCacheGetReturnsInvalidJSONError(t *testing.T) {
 
 func TestSearchCacheSetWritesMoviesWithTTL(t *testing.T) {
 	stub := &redisCommandStub{}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 	movies := []domain.Movie{{ID: 3, Title: "Solaris", PosterURL: "https://example.com/solaris.jpg", Rating: 8.8}}
 
 	if err := cache.Set(t.Context(), "Solaris", movies); err != nil {
@@ -111,7 +111,7 @@ func TestSearchCacheSetWritesMoviesWithTTL(t *testing.T) {
 
 func TestSearchCacheSetWritesEmptyList(t *testing.T) {
 	stub := &redisCommandStub{}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 
 	if err := cache.Set(t.Context(), "missing movie", []domain.Movie{}); err != nil {
 		t.Fatalf("Set() error = %v, want nil", err)
@@ -124,7 +124,7 @@ func TestSearchCacheSetWritesEmptyList(t *testing.T) {
 
 func TestSearchCacheSetReturnsEncodingError(t *testing.T) {
 	stub := &redisCommandStub{}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 	movies := []domain.Movie{{ID: 3, Rating: float32(math.NaN())}}
 
 	err := cache.Set(t.Context(), "Solaris", movies)
@@ -140,7 +140,7 @@ func TestSearchCacheSetReturnsEncodingError(t *testing.T) {
 func TestSearchCacheSetReturnsRedisError(t *testing.T) {
 	redisErr := errors.New("Redis write failed")
 	stub := &redisCommandStub{reply: func(redis.Cmder) error { return redisErr }}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 
 	if err := cache.Set(t.Context(), "Solaris", []domain.Movie{{ID: 3}}); !errors.Is(err, redisErr) {
 		t.Errorf("Set() error = %v, want %v", err, redisErr)
@@ -168,7 +168,7 @@ func TestSearchCacheClearDeletesKeysAcrossScanPages(t *testing.T) {
 		}
 		return nil
 	}}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 
 	if err := cache.Clear(t.Context()); err != nil {
 		t.Fatalf("Clear() error = %v, want nil", err)
@@ -186,7 +186,7 @@ func TestSearchCacheClearDeletesKeysAcrossScanPages(t *testing.T) {
 
 func TestSearchCacheClearSkipsDeleteWhenCacheIsEmpty(t *testing.T) {
 	stub := &redisCommandStub{}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 
 	if err := cache.Clear(t.Context()); err != nil {
 		t.Fatalf("Clear() error = %v, want nil", err)
@@ -206,7 +206,7 @@ func TestSearchCacheClearStopsOnScanError(t *testing.T) {
 		}
 		return redisErr
 	}}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 
 	if err := cache.Clear(t.Context()); !errors.Is(err, redisErr) {
 		t.Errorf("Clear() error = %v, want %v", err, redisErr)
@@ -226,7 +226,7 @@ func TestSearchCacheClearReturnsDeleteError(t *testing.T) {
 		}
 		return redisErr
 	}}
-	cache := NewSearchCache(newRedisClientWithStub(t, stub))
+	cache := NewSearchCache(newRedisClientWithStub(t, stub), newTestDependencyMetrics())
 
 	if err := cache.Clear(t.Context()); !errors.Is(err, redisErr) {
 		t.Errorf("Clear() error = %v, want %v", err, redisErr)

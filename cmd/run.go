@@ -14,17 +14,19 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/arinamklvch/go-courses/internal/adapter"
-	"github.com/arinamklvch/go-courses/internal/config"
-	grpchandler "github.com/arinamklvch/go-courses/internal/handler/grpc"
-	httphandler "github.com/arinamklvch/go-courses/internal/handler/http"
-	"github.com/arinamklvch/go-courses/internal/pb"
-	"github.com/arinamklvch/go-courses/internal/usecase"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/lock"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/redis/go-redis/v9"
+	"github.com/wwhoisriri/go-courses/internal/adapter"
+	"github.com/wwhoisriri/go-courses/internal/config"
+	grpchandler "github.com/wwhoisriri/go-courses/internal/handler/grpc"
+	httphandler "github.com/wwhoisriri/go-courses/internal/handler/http"
+	"github.com/wwhoisriri/go-courses/internal/pb"
+	"github.com/wwhoisriri/go-courses/internal/usecase"
 
 	"google.golang.org/grpc"
 )
@@ -39,18 +41,26 @@ const (
 	cacheClearTimeout = 5 * time.Second
 )
 
-func run() error {
+func run(logLevel *slog.LevelVar) error {
+	// load config
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		return fmt.Errorf("load configuration: %w", err)
 	}
-	logLevel, err := parseLogLevel(cfg.LogLevel)
+
+	// define logging level
+	level, err := parseLogLevel(cfg.LogLevel)
 	if err != nil {
 		return err
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
-		Level: logLevel,
-	})))
+	logLevel.Set(level)
+
+	// initialize Prometheus registry and register Go runtime and process metrics
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(
+		collectors.NewGoCollector(),
+		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
+	)
 
 	// create PostgreSQL connection pool
 	pool, err := initPostgreSQL(cfg.DatabaseURL, databaseTimeout)
@@ -82,22 +92,31 @@ func run() error {
 		_ = rdb.Close()
 	}()
 
+	// register dependency availability metrics
+	adapter.RegisterDependencyAvailability(registry, "postgresql", pool.Ping)
+
+	adapter.RegisterDependencyAvailability(registry, "redis", func(ctx context.Context) error {
+		return rdb.Ping(ctx).Err()
+	})
+
 	// initialize movie service dependencies and HTTP server
 	httpClient := &http.Client{
 		Timeout: 5 * time.Second,
 	}
-	movieClient := adapter.NewMovieClient(httpClient, cfg.MovieBaseURL)
-	movieStorage := adapter.NewMovieStorage(pool)
-	movieIndex := adapter.NewMovieIndex(rdb)
-	searchCache := adapter.NewSearchCache(rdb)
-	movieService := usecase.NewMovieService(movieClient, movieStorage, movieIndex, searchCache)
+	dependencyMetrics := adapter.NewDependencyMetrics(registry)
+	movieClient := adapter.NewMovieClient(httpClient, cfg.MovieBaseURL, dependencyMetrics)
+	movieStorage := adapter.NewMovieStorage(pool, dependencyMetrics)
+	movieIndex := adapter.NewMovieIndex(rdb, dependencyMetrics)
+	searchCache := adapter.NewSearchCache(rdb, dependencyMetrics)
+	businessMetrics := usecase.NewBusinessMetrics(registry)
+	movieService := usecase.NewMovieService(movieClient, movieStorage, movieIndex, searchCache, businessMetrics)
 	handler := httphandler.NewHandler(movieService)
-	srv := &http.Server{
+	httpServer := &http.Server{
 		Addr:    cfg.HTTPAddr,
-		Handler: handler.Routes(),
+		Handler: handler.Routes(registry),
 	}
 	defer func() {
-		_ = srv.Close()
+		_ = httpServer.Close()
 	}()
 
 	// sync missing movies from the external service to the database
@@ -106,6 +125,14 @@ func run() error {
 	err = movieService.SyncMovies(syncCtx)
 	if err != nil {
 		return fmt.Errorf("sync missing movies from the external service: %w", err)
+	}
+
+	// update catalog metrics
+	catalogCtx, catalogCancel := context.WithTimeout(context.Background(), databaseTimeout)
+	defer catalogCancel()
+	err = movieService.RefreshCatalogMetrics(catalogCtx)
+	if err != nil {
+		slog.Error("refresh catalog metrics failed", "error", err)
 	}
 
 	// build inverted index for searching movies
@@ -135,7 +162,13 @@ func run() error {
 	}()
 
 	// create gRPC server and register the movie service
-	grpcServer := grpc.NewServer()
+	grpcMetrics := grpchandler.NewRequestMetrics(registry)
+	grpcServer := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(
+			grpcMetrics.MetricsInterceptor,
+			grpchandler.RequestIDInterceptor,
+		),
+	)
 	pb.RegisterMoviesServiceServer(grpcServer, grpchandler.New(movieService))
 	defer grpcServer.Stop()
 
@@ -143,10 +176,10 @@ func run() error {
 
 	// start HTTP server in a separate goroutine
 	go func() {
-		slog.Info("HTTP server starting", "addr", srv.Addr)
-		err := srv.ListenAndServe()
+		slog.Info("HTTP server starting", "addr", httpServer.Addr)
+		err := httpServer.ListenAndServe()
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			serverErrChan <- fmt.Errorf("serve HTTP on %s: %w", srv.Addr, err)
+			serverErrChan <- fmt.Errorf("serve HTTP on %s: %w", httpServer.Addr, err)
 		}
 	}()
 
@@ -176,7 +209,7 @@ func run() error {
 		shtdwnCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer shutdownCancel()
 
-		if err := srv.Shutdown(shtdwnCtx); err != nil {
+		if err := httpServer.Shutdown(shtdwnCtx); err != nil {
 			return fmt.Errorf("shut down HTTP server: %w", err)
 		}
 		slog.Info("HTTP server stopped")
@@ -239,8 +272,9 @@ func initRedis(redisAddr string, redisPingTimeout time.Duration) (*redis.Client,
 	defer cancel()
 
 	rdb := redis.NewClient(&redis.Options{
-		Addr:     redisAddr,
-		Password: "",
+		Addr:                  redisAddr,
+		Password:              "",
+		ContextTimeoutEnabled: true,
 	})
 
 	err := rdb.Ping(redisCtx).Err()

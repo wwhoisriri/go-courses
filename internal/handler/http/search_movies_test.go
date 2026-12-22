@@ -8,9 +8,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
-	"github.com/arinamklvch/go-courses/internal/dto"
-	"github.com/arinamklvch/go-courses/internal/usecase"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/wwhoisriri/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/dto"
+	"github.com/wwhoisriri/go-courses/internal/usecase"
 )
 
 type moviesUseCaseStub struct {
@@ -27,7 +28,7 @@ func (s moviesUseCaseStub) SearchMovies(context.Context, string) ([]domain.Movie
 }
 
 func TestSearchMoviesRejectsEmptyQuery(t *testing.T) {
-	handler := NewHandler(nil).Routes()
+	handler := NewHandler(nil).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/search", nil)
 	rec := httptest.NewRecorder()
 
@@ -41,7 +42,7 @@ func TestSearchMoviesWithQueryReturnsMovie(t *testing.T) {
 	stub := moviesUseCaseStub{
 		movies: []domain.Movie{{Title: "Solaris"}},
 	}
-	handler := NewHandler(stub).Routes()
+	handler := NewHandler(stub).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/search?q=Solaris", nil)
 	rec := httptest.NewRecorder()
 
@@ -66,7 +67,7 @@ func TestSearchMoviesWithQueryReturnsMovie(t *testing.T) {
 
 func TestSearchMoviesReturnsEmptyList(t *testing.T) {
 	stub := moviesUseCaseStub{}
-	handler := NewHandler(stub).Routes()
+	handler := NewHandler(stub).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/search?q=cjnSDJV", nil)
 	rec := httptest.NewRecorder()
 
@@ -87,7 +88,7 @@ func TestSearchMoviesReturnsEmptyList(t *testing.T) {
 
 func TestSearchMoviesReturnsInternalServerError(t *testing.T) {
 	stub := moviesUseCaseStub{err: errors.New("search failed")}
-	handler := NewHandler(stub).Routes()
+	handler := NewHandler(stub).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/search?q=Solaris", nil)
 	rec := httptest.NewRecorder()
 

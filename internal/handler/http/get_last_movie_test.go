@@ -7,8 +7,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
-	"github.com/arinamklvch/go-courses/internal/dto"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/wwhoisriri/go-courses/internal/domain"
+	"github.com/wwhoisriri/go-courses/internal/dto"
 )
 
 func (s moviesUseCaseStub) GetLastMovie(context.Context) (domain.Movie, error) {
@@ -28,7 +29,7 @@ func TestGetLastMovieReturnsMovie(t *testing.T) {
 		Rating:          8.1,
 	}
 	stub := moviesUseCaseStub{lastMovie: movie}
-	handler := NewHandler(stub).Routes()
+	handler := NewHandler(stub).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/last-movie", nil)
 	rec := httptest.NewRecorder()
 
@@ -55,7 +56,7 @@ func TestGetLastMovieReturnsNotFound(t *testing.T) {
 	stub := moviesUseCaseStub{
 		err: domain.ErrMovieNotFound,
 	}
-	handler := NewHandler(stub).Routes()
+	handler := NewHandler(stub).Routes(prometheus.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/last-movie", nil)
 	rec := httptest.NewRecorder()
 

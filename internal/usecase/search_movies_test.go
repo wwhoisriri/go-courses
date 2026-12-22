@@ -5,7 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/arinamklvch/go-courses/internal/domain"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/wwhoisriri/go-courses/internal/domain"
 )
 
 type searchCacheStub struct {
@@ -52,6 +53,7 @@ func (s storageStub) GetMoviesByIDs(context.Context, []int) ([]domain.Movie, err
 
 func TestSearchMoviesReturnsCachedMovie(t *testing.T) {
 	m := &MovieService{
+		metrics: NewBusinessMetrics(prometheus.NewRegistry()),
 		SearchCache: &searchCacheStub{
 			movies:  []domain.Movie{{Title: "Solaris"}},
 			inCache: true,
@@ -70,6 +72,7 @@ func TestSearchMoviesReturnsCachedMovie(t *testing.T) {
 func TestSearchMoviesReturnsCacheReadError(t *testing.T) {
 	cacheErr := errors.New("cache unavailable")
 	m := &MovieService{
+		metrics: NewBusinessMetrics(prometheus.NewRegistry()),
 		SearchCache: &searchCacheStub{
 			getErr: cacheErr,
 		},
@@ -89,6 +92,7 @@ func TestSearchMoviesCachesResultsOnMiss(t *testing.T) {
 		inCache: false,
 	}
 	m := &MovieService{
+		metrics: NewBusinessMetrics(prometheus.NewRegistry()),
 		MovieStorage: &storageStub{
 			movies: []domain.Movie{{Title: "Solaris"}},
 		},
@@ -118,6 +122,7 @@ func TestSearchMoviesCachesResultsOnMiss(t *testing.T) {
 func TestSearchMoviesReturnsCacheWriteError(t *testing.T) {
 	cacheErr := errors.New("cache unavailable")
 	m := &MovieService{
+		metrics: NewBusinessMetrics(prometheus.NewRegistry()),
 		MovieStorage: &storageStub{
 			movies: []domain.Movie{{Title: "Solaris"}},
 		},
@@ -141,6 +146,7 @@ func TestSearchMoviesReturnsCacheWriteError(t *testing.T) {
 
 func TestSearchMoviesReturnsCachedEmptyResult(t *testing.T) {
 	m := &MovieService{
+		metrics: NewBusinessMetrics(prometheus.NewRegistry()),
 		SearchCache: &searchCacheStub{
 			movies:  []domain.Movie{},
 			inCache: true,
@@ -159,6 +165,7 @@ func TestSearchMoviesReturnsCachedEmptyResult(t *testing.T) {
 func TestSearchMoviesReturnsIndexError(t *testing.T) {
 	indexErr := errors.New("index unavailable")
 	m := &MovieService{
+		metrics: NewBusinessMetrics(prometheus.NewRegistry()),
 		MovieIndex: &indexStub{
 			findErr: indexErr,
 		},
@@ -179,6 +186,7 @@ func TestSearchMoviesReturnsIndexError(t *testing.T) {
 func TestSearchMoviesReturnsStorageError(t *testing.T) {
 	storageErr := errors.New("storage unavailable")
 	m := &MovieService{
+		metrics: NewBusinessMetrics(prometheus.NewRegistry()),
 		MovieIndex: &indexStub{
 			ids: []int{1},
 		},

@@ -7,10 +7,12 @@ package db
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const getLastMovie = `-- name: GetLastMovie :one
-SELECT id, title, year, director
+SELECT id, title, year, director, genre, duration_minutes, wikidata_id, poster_url, rating
 FROM movies
 WHERE id = (SELECT MAX(id) FROM movies)
 `
@@ -23,12 +25,116 @@ func (q *Queries) GetLastMovie(ctx context.Context) (Movie, error) {
 		&i.Title,
 		&i.Year,
 		&i.Director,
+		&i.Genre,
+		&i.DurationMinutes,
+		&i.WikidataID,
+		&i.PosterUrl,
+		&i.Rating,
 	)
 	return i, err
 }
 
+const getMovieCountsByYear = `-- name: GetMovieCountsByYear :many
+SELECT year, COUNT(*) AS movie_count
+FROM movies
+GROUP BY year
+ORDER BY year
+`
+
+type GetMovieCountsByYearRow struct {
+	Year       int32
+	MovieCount int64
+}
+
+func (q *Queries) GetMovieCountsByYear(ctx context.Context) ([]GetMovieCountsByYearRow, error) {
+	rows, err := q.db.Query(ctx, getMovieCountsByYear)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetMovieCountsByYearRow{}
+	for rows.Next() {
+		var i GetMovieCountsByYearRow
+		if err := rows.Scan(&i.Year, &i.MovieCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getMoviesByIDs = `-- name: GetMoviesByIDs :many
+SELECT id, title, year, director, genre, duration_minutes, wikidata_id, poster_url, rating
+FROM movies
+WHERE id = ANY($1::bigint[])
+`
+
+func (q *Queries) GetMoviesByIDs(ctx context.Context, ids []int64) ([]Movie, error) {
+	rows, err := q.db.Query(ctx, getMoviesByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Movie{}
+	for rows.Next() {
+		var i Movie
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Year,
+			&i.Director,
+			&i.Genre,
+			&i.DurationMinutes,
+			&i.WikidataID,
+			&i.PosterUrl,
+			&i.Rating,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getMoviesForIndex = `-- name: GetMoviesForIndex :many
+SELECT id, title, director
+FROM movies
+`
+
+type GetMoviesForIndexRow struct {
+	ID       int64
+	Title    string
+	Director string
+}
+
+func (q *Queries) GetMoviesForIndex(ctx context.Context) ([]GetMoviesForIndexRow, error) {
+	rows, err := q.db.Query(ctx, getMoviesForIndex)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetMoviesForIndexRow{}
+	for rows.Next() {
+		var i GetMoviesForIndexRow
+		if err := rows.Scan(&i.ID, &i.Title, &i.Director); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getMoviesRange = `-- name: GetMoviesRange :many
-SELECT id, title, year, director
+SELECT id, title, year, director, genre, duration_minutes, wikidata_id, poster_url, rating
 FROM movies
 WHERE id BETWEEN $1 AND $2
 ORDER BY id
@@ -53,6 +159,11 @@ func (q *Queries) GetMoviesRange(ctx context.Context, arg GetMoviesRangeParams) 
 			&i.Title,
 			&i.Year,
 			&i.Director,
+			&i.Genre,
+			&i.DurationMinutes,
+			&i.WikidataID,
+			&i.PosterUrl,
+			&i.Rating,
 		); err != nil {
 			return nil, err
 		}
@@ -67,6 +178,11 @@ func (q *Queries) GetMoviesRange(ctx context.Context, arg GetMoviesRangeParams) 
 const getSavedMoviesIDs = `-- name: GetSavedMoviesIDs :many
 SELECT id
 FROM movies
+WHERE genre IS NOT NULL
+   OR duration_minutes IS NOT NULL
+   OR wikidata_id IS NOT NULL
+   OR poster_url IS NOT NULL
+   OR rating IS NOT NULL
 `
 
 func (q *Queries) GetSavedMoviesIDs(ctx context.Context) ([]int64, error) {
@@ -90,16 +206,26 @@ func (q *Queries) GetSavedMoviesIDs(ctx context.Context) ([]int64, error) {
 }
 
 const insertMovie = `-- name: InsertMovie :exec
-INSERT INTO movies(id, title, year, director)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (id) DO NOTHING
+INSERT INTO movies(id, title, year, director, genre, duration_minutes, wikidata_id, poster_url, rating)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+ON CONFLICT (id) DO UPDATE
+SET genre = EXCLUDED.genre,
+    duration_minutes = EXCLUDED.duration_minutes,
+    wikidata_id = EXCLUDED.wikidata_id,
+    poster_url = EXCLUDED.poster_url,
+    rating = EXCLUDED.rating
 `
 
 type InsertMovieParams struct {
-	ID       int64
-	Title    string
-	Year     int32
-	Director string
+	ID              int64
+	Title           string
+	Year            int32
+	Director        string
+	Genre           pgtype.Text
+	DurationMinutes pgtype.Int4
+	WikidataID      pgtype.Text
+	PosterUrl       pgtype.Text
+	Rating          pgtype.Numeric
 }
 
 func (q *Queries) InsertMovie(ctx context.Context, arg InsertMovieParams) error {
@@ -108,6 +234,11 @@ func (q *Queries) InsertMovie(ctx context.Context, arg InsertMovieParams) error 
 		arg.Title,
 		arg.Year,
 		arg.Director,
+		arg.Genre,
+		arg.DurationMinutes,
+		arg.WikidataID,
+		arg.PosterUrl,
+		arg.Rating,
 	)
 	return err
 }

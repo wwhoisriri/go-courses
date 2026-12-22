@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Search Movies | Movie Catalog</title>
+    {{template "catalog_styles.html"}}
+</head>
+<body>
+    <header class="shell site-header">
+        <a class="brand" href="/">
+            <span class="film-mark" aria-hidden="true"></span>
+            Movie Catalog
+        </a>
+    </header>
+
+    <main class="shell home">
+        <section class="search-panel" aria-labelledby="search-title">
+            <div class="search-panel__heading">
+                <h1 id="search-title">Find a movie</h1>
+                <div class="film-strip" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            </div>
+            <form class="search-form" action="/results" method="get" role="search">
+                <label for="q">Movie title or director</label>
+                <div class="search-form__row">
+                    <input id="q" name="q" type="search" placeholder="e.g. Solaris" required>
+                    <button type="submit">Search</button>
+                </div>
+            </form>
+        </section>
+    </main>
+</body>
+</html>

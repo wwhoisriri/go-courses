@@ -1,0 +1,15 @@
+-- +goose Up
+ALTER TABLE movies
+ADD COLUMN genre text,
+ADD COLUMN duration_minutes integer,
+ADD COLUMN wikidata_id text,
+ADD COLUMN poster_url text,
+ADD COLUMN rating numeric(2, 1);
+
+-- +goose Down
+ALTER TABLE movies
+DROP COLUMN genre,
+DROP COLUMN duration_minutes,
+DROP COLUMN wikidata_id,
+DROP COLUMN poster_url,
+DROP COLUMN rating;

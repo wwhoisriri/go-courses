@@ -1,0 +1,22 @@
+discovery.docker "catalog" {
+  host = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.service=catalog-service"]
+  }
+}
+
+loki.source.docker "catalog" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.docker.catalog.targets
+  labels     = { "service_name" = "catalog-service" }
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

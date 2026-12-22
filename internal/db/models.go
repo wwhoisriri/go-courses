@@ -4,9 +4,18 @@
 
 package db
 
+import (
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
 type Movie struct {
-	ID       int64
-	Title    string
-	Year     int32
-	Director string
+	ID              int64
+	Title           string
+	Year            int32
+	Director        string
+	Genre           pgtype.Text
+	DurationMinutes pgtype.Int4
+	WikidataID      pgtype.Text
+	PosterUrl       pgtype.Text
+	Rating          pgtype.Numeric
 }

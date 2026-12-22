@@ -1,15 +1,15 @@
 package http
 
 import (
-	"github.com/arinamklvch/go-courses/internal/usecase"
+	"github.com/wwhoisriri/go-courses/internal/usecase"
 )
 
 type Handler struct {
-	movieUseCase usecase.MovieUseCase
+	moviesUseCase usecase.MoviesUseCase
 }
 
-func NewHandler(movieUseCase usecase.MovieUseCase) *Handler {
+func NewHandler(movieUseCase usecase.MoviesUseCase) *Handler {
 	return &Handler{
-		movieUseCase: movieUseCase,
+		moviesUseCase: movieUseCase,
 	}
 }
